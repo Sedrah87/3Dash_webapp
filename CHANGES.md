@@ -11,3 +11,5 @@
 - Model materials accept more than four lights, so all lamps shine with `Textures` on. The limit is 48 lights.
 - Parts of one lamp that stand at least 0.75 m apart get their own light (at most four).
 - Compact view (`?view=compact`, card option `view: compact`): the plan from above with lamp buttons, transparent background and few frames while nothing changes.
+- Devices: any Home Assistant entity (vacuum, switch, sensor and more) can be placed in the editor and shows as a button or value in the full and the compact view. A vacuum can clean one room per button. The proxy passes `config/area_registry/list` for the room picker.
+- Card option `background` for the compact view: `transparent`, `grass`, `card` or any CSS background.

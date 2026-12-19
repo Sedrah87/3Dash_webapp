@@ -4082,7 +4082,7 @@ var server = createServer(async (req, res) => {
     else res.destroy();
   }
 });
-var TYPES = /* @__PURE__ */ new Set(["ping", "get_states", "subscribe_events", "call_service", "history/history_during_period"]);
+var TYPES = /* @__PURE__ */ new Set(["ping", "get_states", "subscribe_events", "call_service", "history/history_during_period", "config/area_registry/list"]);
 var BLOCKED_DOMAINS = /* @__PURE__ */ new Set(["hassio", "backup", "shell_command", "python_script", "recorder", "system_log", "logger", "frontend"]);
 var CORE_SERVICES = /* @__PURE__ */ new Set(["turn_on", "turn_off", "toggle", "update_entity"]);
 function permitted(msg) {

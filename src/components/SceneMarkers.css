@@ -1,0 +1,61 @@
+html.compact,
+html.compact body { background: transparent; }
+
+/* The card sits in a scrolling dashboard: only the buttons take touches */
+html.compact .dashboard > canvas { pointer-events: none; touch-action: auto; }
+
+.scene-markers { position: absolute; inset: 0; pointer-events: none; }
+
+.scene-marker {
+  --lamp: #ffc45c;
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  background: rgba(20, 26, 40, 0.72);
+  color: #cbd5e1;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Larger touch area than the visible circle */
+.scene-marker::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
+.scene-marker.on { color: var(--lamp); border-color: var(--lamp); box-shadow: 0 0 10px -1px var(--lamp); }
+.scene-marker.missing { opacity: 0.45; cursor: default; }
+.scene-marker.waiting { animation: pulse 0.8s ease-in-out infinite; }
+.scene-marker.device { --lamp: #4ade80; }
+.scene-marker.error { color: #f87171; border-color: #f87171; }
+.scene-marker.value {
+  width: auto;
+  height: 22px;
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 0 7px;
+  border-radius: 11px;
+  font: 600 11px/1 system-ui, sans-serif;
+  white-space: nowrap;
+  color: #f1f5f9;
+}
+/* Several values per room have to fit on a small card */
+html.compact .scene-marker.value { height: 18px; padding: 0 6px; font-size: 10px; }
+.scene-marker.value::after { inset: -2px; }
+.scene-marker.value.on { color: var(--lamp); }
+.scene-marker:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+
+.compact-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #94a3b8;
+  font-size: 13px;
+  pointer-events: none;
+}

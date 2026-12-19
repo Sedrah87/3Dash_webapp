@@ -1,6 +1,6 @@
 // Modified for 3Dash Shared, see CHANGES.md
 import JSZip from 'jszip';
-import type { AppConfig, DisplayConfig, LightConfig, LightGroup, ShadowWallConfig, SidePanelConfig, TubeConfig } from '../types';
+import type { AppConfig, DisplayConfig, LightConfig, LightGroup, DeviceConfig, ShadowWallConfig, SidePanelConfig, TubeConfig } from '../types';
 import { saveModel as dbSaveModel, getModel as dbGetModel, deleteModel as dbDeleteModel } from './storageApi';
 import { getSettings, setAllSettings, type AppSettings } from './settingsStore';
 import {
@@ -53,6 +53,7 @@ export function updateConfig(data: {
   lightGroups?: LightGroup[];
   displays?: DisplayConfig[];
   shadowWalls?: ShadowWallConfig[];
+  devices?: DeviceConfig[];
   location?: { latitude: number; longitude: number; northOffset?: number };
   sidePanel?: SidePanelConfig;
   tubes?: TubeConfig[];

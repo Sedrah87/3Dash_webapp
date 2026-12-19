@@ -83,6 +83,7 @@
 /* Editor mode tabs */
 .editor-tabs {
   display: flex;
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--border);
 }
 
@@ -605,3 +606,6 @@
   gap: 6px;
   align-items: center;
 }
+
+/* Do not catch the click that places something */
+.editor-markers.placing .scene-marker { pointer-events: none; opacity: 0.4; }

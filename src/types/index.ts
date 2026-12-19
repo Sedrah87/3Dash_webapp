@@ -66,6 +66,26 @@ export interface LightGroup {
   name: string;
 }
 
+// --- Devices (any other entity, shown as a button or value) ---
+
+/** `toggle` switches or runs, `vacuum` starts or sends home, `room` cleans one Home Assistant area. */
+export type DeviceTap = 'details' | 'toggle' | 'vacuum' | 'room';
+
+export interface DeviceConfig {
+  id: string;
+  entityId: string;
+  label: string;
+  position: LightPosition;
+  /** Icon name. If undefined, chosen by the entity's domain. */
+  icon?: string;
+  /** Show the state as text. If undefined, only sensors and numbers do. */
+  showValue?: boolean;
+  /** If undefined, switches react to a tap and everything else opens its details. */
+  tap?: DeviceTap;
+  /** Home Assistant area to clean with tap `room`. */
+  area?: string;
+}
+
 // --- Shadow Walls (invisible roof / sun blockers) ---
 
 export interface ShadowWallConfig {
@@ -154,6 +174,7 @@ export interface AppConfig {
   lightGroups?: LightGroup[];
   displays?: DisplayConfig[];
   shadowWalls?: ShadowWallConfig[];
+  devices?: DeviceConfig[];
   sidePanel?: SidePanelConfig;
   tubes?: TubeConfig[];
   onboarding?: OnboardingState;
@@ -175,6 +196,7 @@ export interface FullConfig {
   lightGroups?: LightGroup[];
   displays?: DisplayConfig[];
   shadowWalls?: ShadowWallConfig[];
+  devices?: DeviceConfig[];
   sidePanel?: SidePanelConfig;
   tubes?: TubeConfig[];
   onboarding?: OnboardingState;

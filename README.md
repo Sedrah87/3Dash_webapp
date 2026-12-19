@@ -19,7 +19,7 @@ This is a fork of [kdcius/3Dash_webapp](https://github.com/kdcius/3Dash_webapp).
 - **Network tubes**: animated tubes for network throughput
 - **Sun and weather**: the sun follows your location, with optional rain, snow and clouds
 - **Side panel**: cards for scripts, indicators and graphs
-- **Editor**: place lights, displays, shadow walls and tubes in the browser
+- **Editor**: place lights, devices, displays, shadow walls and tubes in the browser
 - **Backup**: export and import the setup as a ZIP file
 - **Two looks**: the model's own materials, or a sketch style
 
@@ -58,17 +58,38 @@ To update, choose **Check for updates** in the app store, then reload the 3D vie
 | `aspect_ratio` | Compact view: width divided by height, unless `height` is set | `1` |
 | `textures` | Compact view: `false` for the sketch style | `true` |
 | `navigation_path` | Compact view: adds a button that opens this dashboard page | none |
+| `background` | Compact view: `transparent`, `grass`, `card` (the theme's card color) or any CSS background, such as `"#203040"` or `url(/local/garden.jpg) center / cover` | `transparent` |
 
 A view of type **Panel** gives the card the whole page.
 
-**Compact view:** a small card for an overview page. Tap a lamp button to switch the lamp, hold it for Home Assistant's dialog. The camera is fixed, so the page still scrolls on touch screens. Needs version 1.4.0 or later.
+**Compact view:** a small card for an overview page. Tap a lamp or device button to use it, hold it for Home Assistant's dialog. The camera is fixed, so the page still scrolls on touch screens. Needs version 1.4.0 or later.
 
 ```yaml
 type: custom:threedash-card
 view: compact
 aspect_ratio: 1.05
 navigation_path: /my-dashboard/3d
+background: grass
 ```
+
+After an update, copy the new `3dash-card.js` as well.
+
+## Devices
+
+Besides lights, any Home Assistant entity can sit on the plan: a vacuum, a switch, a temperature sensor. They show in the full and the compact view.
+
+1. Open the editor, choose **Devices** and **Add Device**.
+2. Pick the entity, then **Click Model to Place**.
+3. Choose what a tap does. Sensors show their value as text.
+
+| Tap | Does | For |
+|---|---|---|
+| Open details | Shows the state and main actions | all entities |
+| Switch / run | Toggles, runs or presses | switches, fans, scripts, scenes, buttons and similar |
+| Start or send home | Starts cleaning, or returns to the dock while cleaning | vacuums |
+| Clean one room | Cleans one Home Assistant area | vacuums that support cleaning by area |
+
+The same entity can be placed more than once, for example one vacuum button per room. Holding a button always opens the details.
 
 ## The 3D model
 
@@ -83,7 +104,7 @@ navigation_path: /my-dashboard/3d
 | Shared by all devices | Separate on each device |
 |---|---|
 | 3D model | Theme |
-| Lights, displays, shadow walls, tubes | Camera and home view |
+| Lights, devices, displays, shadow walls, tubes | Camera and home view |
 | Side panel | Render settings |
 | Location | |
 

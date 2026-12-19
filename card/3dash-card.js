@@ -8,9 +8,39 @@
  * textures: false               # optional, compact view in sketch style
  * aspect_ratio: 1.05            # optional, compact view without height, default 1
  * navigation_path: /my/view     # optional, compact view: button that opens this page
+ * background: grass             # optional, compact view: transparent (default), grass, card, or any CSS background
  */
 const COOKIE_PATH = '/api/hassio_ingress/';
 const CHECK_MS = 60000;
+
+/** A seamless lawn, drawn once instead of shipping a picture. */
+let grassTile;
+function grass() {
+  if (grassTile) return grassTile;
+  const size = 320;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#5c8440';
+  g.fillRect(0, 0, size, size);
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.lineCap = 'round';
+  for (let i = 0; i < 9000; i++) {
+    const x = rnd() * size, y = rnd() * size, dx = (rnd() - 0.5) * 5, dy = -3 - rnd() * 5;
+    g.strokeStyle = `hsla(${88 + rnd() * 26}, ${32 + rnd() * 20}%, ${24 + rnd() * 26}%, 0.55)`;
+    g.lineWidth = 0.6 + rnd() * 0.8;
+    // Blades over an edge continue on the opposite side
+    for (const ox of [0, size, -size]) for (const oy of [0, size, -size]) {
+      if (x + ox < -8 || x + ox > size + 8 || y + oy < -10 || y + oy > size + 10) continue;
+      g.beginPath();
+      g.moveTo(x + ox, y + oy);
+      g.lineTo(x + ox + dx, y + oy + dy);
+      g.stroke();
+    }
+  }
+  return (grassTile = `url(${canvas.toDataURL('image/png')})`);
+}
 
 class ThreeDashCard extends HTMLElement {
   setConfig(config) {
@@ -19,11 +49,19 @@ class ThreeDashCard extends HTMLElement {
     if (reload) {
       this.disconnectedCallback();
       this.connectedCallback();
-    } else if (this._frame) this._setSize(this._frame);
+    } else if (this._frame) {
+      this._setSize(this._frame);
+      this._setBackground();
+    }
   }
 
   set hass(hass) {
     this._hass = hass;
+    const night = hass.states?.['sun.sun']?.state === 'below_horizon';
+    if (night !== this._night) {
+      this._night = night;
+      this._setBackground();
+    }
     this._start();
   }
 
@@ -39,6 +77,7 @@ class ThreeDashCard extends HTMLElement {
     clearTimeout(this._retry);
     this._started = false;
     this._frame = undefined;
+    this._card = undefined;
   }
 
   getCardSize() { return 12; }
@@ -53,7 +92,19 @@ class ThreeDashCard extends HTMLElement {
     frame.style.aspectRatio = this._compact && !height ? String(ratio ?? 1) : '';
   }
 
-  /** The compact view asks for Home Assistant's dialog of a lamp. */
+  /** What shows around the plan in the compact view. */
+  _setBackground() {
+    const card = this._card;
+    if (!card) return;
+    const background = this._config.background ?? 'transparent';
+    const bare = background === 'transparent';
+    card.style.background = background === 'card' ? '' : background === 'grass'
+      ? `${this._night ? 'linear-gradient(rgba(4,12,28,.55),rgba(4,12,28,.55)),' : ''}${grass()}`
+      : background;
+    card.style.border = card.style.boxShadow = card.style.backdropFilter = bare ? 'none' : '';
+  }
+
+  /** The app asks for Home Assistant's dialog of a lamp or device. */
   _message(e) {
     if (!this._frame || e.source !== this._frame.contentWindow || e.origin !== location.origin) return;
     if (e.data?.type !== '3dash-more-info' || typeof e.data.entityId !== 'string') return;
@@ -105,11 +156,12 @@ class ThreeDashCard extends HTMLElement {
       await this._newSession();
       if (!this.isConnected) return;
       const frame = document.createElement('iframe');
-      const query = this._compact ? `?view=compact&textures=${this._config.textures === false ? 0 : 1}` : '';
+      const query = this._compact ? `?view=compact&textures=${this._config.textures === false ? 0 : 1}` : '?card=1';
       frame.src = info.ingress_url + query;
       frame.title = '3Dash';
       frame.allow = 'fullscreen';
-      frame.style.cssText = 'display:block;width:100%;border:0;color-scheme:normal;background:transparent';
+      // Has to match the app's own scheme: otherwise browsers put an opaque white page behind it in dark mode
+      frame.style.cssText = 'display:block;width:100%;border:0;color-scheme:light;background:transparent';
       this._setSize(frame);
       this._frame = frame;
       if (this._compact) {
@@ -118,6 +170,8 @@ class ThreeDashCard extends HTMLElement {
         card.append(frame);
         const path = this._config.navigation_path;
         if (typeof path === 'string' && path.startsWith('/')) card.append(this._openButton(path));
+        this._card = card;
+        this._setBackground();
         this.replaceChildren(card);
       } else this.replaceChildren(frame);
       clearInterval(this._timer);

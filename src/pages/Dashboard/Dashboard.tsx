@@ -22,7 +22,7 @@ import {
 } from '../../babylon/DisplayMeshFactory';
 import { getConfig, updateConfig, getModelBlob } from '../../services/configApi';
 import { storageKey } from '../../services/serverApi';
-import { COMPACT } from '../../services/compactMode';
+import { COMPACT, IN_CARD, openMoreInfo } from '../../services/compactMode';
 import { getEntityCache, setEntityCache } from '../../services/entityCache';
 import type { HAEntityOption } from '../../components/EntityPicker';
 import { getSetting, updateSettings, type HomeViewPose } from '../../services/settingsStore';
@@ -38,7 +38,9 @@ import { createWeatherEffects, type WeatherEffectsContext } from '../../babylon/
 import { fetchWeather, type WeatherData } from '../../services/weatherApi';
 import { showGroundGrid, hideGroundGrid, syncGridColors, disposeGroundGrid, createModelShadow } from '../../babylon/GroundGrid';
 import { createTubeMeshes, updateTubeValue, disposeAllTubes, setTubeTheme, type TubeMap } from '../../babylon/TubeMeshFactory';
-import CompactMarkers from '../../components/CompactMarkers';
+import SceneMarkers from '../../components/SceneMarkers';
+import DeviceModal from '../../components/DeviceModal';
+import { runDevice } from '../../utils/devices';
 import HUD from '../../components/HUD';
 import LightModal from '../../components/LightModal';
 import RemoteModal from '../../components/RemoteModal';
@@ -50,12 +52,13 @@ import GuidedTour from '../../components/GuidedTour/GuidedTour';
 import { dashboardTourSteps } from '../../components/GuidedTour/tourSteps';
 import CardPropertiesPanel from '../../components/SidePanel/CardPropertiesPanel';
 import { SIMULATION_CONFIG, SIMULATION_MODEL_URL } from '../../data/simulationData';
-import type { AppConfig, DisplayConfig, LightConfig, RemoteButton, HAState, CardLayout, SidePanelCard } from '../../types';
+import type { AppConfig, DeviceConfig, DisplayConfig, LightConfig, RemoteButton, HAState, CardLayout, SidePanelCard } from '../../types';
 import './Dashboard.css';
 
 const LONG_PRESS_MS = 500;
 
 const NO_LIGHTS: LightConfig[] = [];
+const NO_DEVICES: DeviceConfig[] = [];
 
 if (COMPACT) keepPlanReadable();
 
@@ -81,7 +84,8 @@ export default function Dashboard() {
   }>>(new Map());
   const [sceneReady, setSceneReady] = useState(false);
 
-  const [compactStates, setCompactStates] = useState<Record<string, HAState>>({});
+  const [markerStates, setMarkerStates] = useState<Record<string, HAState>>({});
+  const [details, setDetails] = useState<{ entityId: string; label: string } | null>(null);
   const [lightsOnCount, setLightsOnCount] = useState(0);
   const [haStatus, setHaStatus] = useState<HAConnectionStatus>('disconnected');
   const [haSettingsVersion, setHaSettingsVersion] = useState(0);
@@ -504,7 +508,7 @@ export default function Dashboard() {
     (entityId: string, state: HAState) => {
       lastStatesRef.current[entityId] = state;
       if (COMPACT) {
-        setCompactStates((prev) => ({ ...prev, [entityId]: state }));
+        setMarkerStates((prev) => ({ ...prev, [entityId]: state }));
         sceneCtxRef.current?.wake();
       }
       const entry = meshMapRef.current[entityId];
@@ -1053,10 +1057,13 @@ export default function Dashboard() {
       }
     }
 
+    const deviceIds = new Set(config.devices?.map((d) => d.entityId));
+
     const callbacks = {
       onStatusChanged: (status: HAConnectionStatus) => setHaStatus(status),
       onStateChanged: (entityId: string, state: HAState) => {
         stopPendingFeedback(entityId);
+        if (deviceIds.has(entityId)) setMarkerStates((prev) => ({ ...prev, [entityId]: state }));
         if (meshMapRef.current[entityId]) applyLightState(entityId, state);
         if (entityId === modalEntityIdRef.current) setModalState(state);
         if (entityId === modalDoubleTapEntityIdRef.current) setModalDoubleTapState(state);
@@ -1104,6 +1111,10 @@ export default function Dashboard() {
           panelEntities.add(c.entityId);
           if (c.type === 'indicator' && c.climateEntityId) panelEntities.add(c.climateEntityId);
         }
+        if (deviceIds.size > 0) {
+          const found = states.filter((s) => deviceIds.has(s.entity_id)).map((s) => [s.entity_id, s]);
+          setMarkerStates((prev) => ({ ...prev, ...Object.fromEntries(found) }));
+        }
         const newCardStates: Record<string, HAState> = {};
         states.forEach((state) => {
           lastStatesRef.current[state.entity_id] = state;
@@ -1146,6 +1157,9 @@ export default function Dashboard() {
         for (const s of d.sources) {
           if (!sensorIds.includes(s.entityId)) sensorIds.push(s.entityId);
         }
+      }
+      for (const d of config.devices ?? []) {
+        if (d.entityId.startsWith('sensor.') && !sensorIds.includes(d.entityId)) sensorIds.push(d.entityId);
       }
       // Include tube sensor entity IDs in demo mode
       for (const t of config.tubes ?? []) {
@@ -1441,7 +1455,8 @@ export default function Dashboard() {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.key === 'Escape') {
-        if (homeViewSetting) setHomeViewSetting(false);
+        if (details) setDetails(null);
+        else if (homeViewSetting) setHomeViewSetting(false);
         else if (settingsOpen) setSettingsOpen(false);
         else if (remoteModalVisible) handleRemoteModalClose();
         else handleModalClose();
@@ -1461,7 +1476,7 @@ export default function Dashboard() {
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [handleModalClose, handleRemoteModalClose, settingsOpen, modalVisible, remoteModalVisible, resetView, navigate, homeViewSetting, saveHomeView]);
+  }, [details, handleModalClose, handleRemoteModalClose, settingsOpen, modalVisible, remoteModalVisible, resetView, navigate, homeViewSetting, saveHomeView]);
 
   // 3-finger touch to reset view (mobile)
   useEffect(() => {
@@ -1626,11 +1641,14 @@ export default function Dashboard() {
             onScrubberTimeChange={setScrubberTime}
           />
           {sceneReady && (
-            <CompactMarkers
+            <SceneMarkers
               ctx={sceneCtxRef.current}
               lights={configRef.current?.lights ?? NO_LIGHTS}
-              states={compactStates}
-              onToggle={async (entityId) => haRef.current?.callService(entityId.split('.')[0], 'toggle', entityId)}
+              devices={configRef.current?.devices ?? NO_DEVICES}
+              states={markerStates}
+              onToggleLight={async (entityId) => haRef.current?.callService(entityId.split('.')[0], 'toggle', entityId)}
+              onRunDevice={(device) => runDevice(haRef.current, device, markerStates[device.entityId])}
+              onDetails={openMoreInfo}
             />
           )}
           {!sceneReady && (
@@ -1680,6 +1698,31 @@ export default function Dashboard() {
       )}
       <div className="dashboard">
         <canvas ref={canvasRef} />
+
+        {sceneReady && !!configRef.current?.devices?.length && (
+          <SceneMarkers
+            ctx={sceneCtxRef.current}
+            devices={configRef.current.devices}
+            states={markerStates}
+            follow
+            onRunDevice={(device) => runDevice(haRef.current, device, markerStates[device.entityId])}
+            onDetails={(entityId, label) => (IN_CARD ? openMoreInfo(entityId) : setDetails({ entityId, label }))}
+          />
+        )}
+        <DeviceModal
+          entityId={details?.entityId ?? null}
+          label={details?.label ?? ''}
+          state={details ? markerStates[details.entityId] : undefined}
+          onClose={() => setDetails(null)}
+          onCall={(service) => {
+            if (!details) return;
+            const { entityId, label } = details;
+            const call = service === 'tap'
+              ? runDevice(haRef.current, { id: '', entityId, label, position: { x: 0, y: 0, z: 0 }, tap: 'toggle' }, markerStates[entityId])
+              : haRef.current?.callService('vacuum', service, entityId);
+            call?.catch((e) => console.warn('[Devices]', e));
+          }}
+        />
 
         <HUD
           latitude={configRef.current?.location.latitude ?? 43.6077}

@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState, useCallback } from 'react';
+import { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { generateUUID } from '../../utils/uuid';
 import {
@@ -41,14 +41,19 @@ import DisplayList from '../../components/DisplayList';
 import DisplayForm, { type DisplayPreviewInfo } from '../../components/DisplayForm';
 import ShadowWallList from '../../components/ShadowWallList';
 import ShadowWallForm, { type WallPreviewInfo } from '../../components/ShadowWallForm';
+import DeviceList from '../../components/DeviceList';
+import DeviceForm from '../../components/DeviceForm';
+import SceneMarkers from '../../components/SceneMarkers';
 import { arrayMove } from '@dnd-kit/sortable';
 import TubeList from '../../components/TubeList';
 import TubeForm, { type TubePreviewInfo } from '../../components/TubeForm';
 import { createTubeMeshes, removeTubeMeshes, disposeAllTubes, renderMockupLabels, type TubeMap } from '../../babylon/TubeMeshFactory';
 import GuidedTour from '../../components/GuidedTour/GuidedTour';
 import { editorTourSteps } from '../../components/GuidedTour/tourSteps';
-import type { LightConfig, LightGroup, DisplayConfig, ShadowWallConfig, TubeConfig, LightPosition, HAState } from '../../types';
+import type { LightConfig, LightGroup, DisplayConfig, ShadowWallConfig, DeviceConfig, TubeConfig, LightPosition, HAState } from '../../types';
 import './ConfigEditor.css';
+
+const NO_STATES: Record<string, HAState> = {};
 
 export default function ConfigEditor() {
   const navigate = useNavigate();
@@ -86,7 +91,7 @@ export default function ConfigEditor() {
   const [toastVisible, setToastVisible] = useState(false);
 
   // Editor mode: lights, displays, walls, or tubes
-  const [editorMode, setEditorMode] = useState<'lights' | 'displays' | 'walls' | 'tubes'>('lights');
+  const [editorMode, setEditorMode] = useState<'lights' | 'devices' | 'displays' | 'walls' | 'tubes'>('lights');
 
   // Load HA entity list for autocomplete in forms (cache-first, else fetch fresh).
   useEffect(() => {
@@ -136,6 +141,15 @@ export default function ConfigEditor() {
   // Pink wireframe meshes shown in the editor when walls tab is active
   const wallEditorMeshesRef = useRef<Mesh[]>([]);
   const wallPreviewInfoRef = useRef<WallPreviewInfo>({ size: { width: 5, height: 0.05, depth: 5 } });
+
+  // Device state
+  const [modelReady, setModelReady] = useState(false);
+  const [devices, setDevices] = useState<DeviceConfig[]>([]);
+  const [deviceEditIdx, setDeviceEditIdx] = useState<number | null>(null);
+  const [devicePanelOpen, setDevicePanelOpen] = useState(false);
+  const devicePanelOpenRef = useRef(devicePanelOpen);
+  devicePanelOpenRef.current = devicePanelOpen;
+  const [areas, setAreas] = useState<HAEntityOption[]>([]);
 
   // Tube state
   const tubeMeshMapRef = useRef<TubeMap>({});
@@ -476,6 +490,7 @@ export default function ConfigEditor() {
         setLightGroups(config.lightGroups || []);
         setDisplays(config.displays || []);
         displaysRef.current = config.displays || [];
+        setDevices(config.devices || []);
         setShadowWalls(config.shadowWalls || []);
         shadowWallsRef.current = config.shadowWalls || [];
         setTubes(config.tubes || []);
@@ -521,6 +536,7 @@ export default function ConfigEditor() {
           tubeMeshMapRef.current[tc.id] = createTubeMeshes(ctx.scene, tc, null);
         }
         renderMockupLabels(tubeMeshMapRef.current);
+        setModelReady(true);
       } catch (e) {
         if (!disposed) console.warn('[Editor] Init error:', e);
       }
@@ -636,7 +652,7 @@ export default function ConfigEditor() {
         return;
       }
       // Skip click-to-edit when already editing a display, wall, or tube
-      if (displayPanelOpenRef.current || wallPanelOpenRef.current || tubePanelOpenRef.current) return;
+      if (displayPanelOpenRef.current || wallPanelOpenRef.current || devicePanelOpenRef.current || tubePanelOpenRef.current) return;
 
       // Pick under pointer
       const pick = ctx.scene.pick(evt.offsetX, evt.offsetY);
@@ -751,7 +767,7 @@ export default function ConfigEditor() {
 
       // Ctrl+Z undo (must check before the modifier guard)
       if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
-        if (!panelOpenRef.current && !displayPanelOpenRef.current && !wallPanelOpenRef.current && !tubePanelOpenRef.current) return;
+        if (!panelOpenRef.current && !displayPanelOpenRef.current && !wallPanelOpenRef.current && !devicePanelOpenRef.current && !tubePanelOpenRef.current) return;
         const stack = posUndoStackRef.current;
         if (stack.length === 0) return;
         e.preventDefault();
@@ -838,6 +854,11 @@ export default function ConfigEditor() {
         if (wallPanelOpenRef.current) {
           e.preventDefault();
           handleCloseWallPanelRef.current();
+          return;
+        }
+        if (devicePanelOpenRef.current) {
+          e.preventDefault();
+          handleCloseDevicePanelRef.current();
           return;
         }
         if (tubePanelOpenRef.current) {
@@ -1322,6 +1343,90 @@ export default function ConfigEditor() {
     [displays, displayEditIdx, clearPreview, exitPlacingMode, showToast],
   );
 
+  // --- Device handlers ---
+
+  const saveDevices = useCallback(async (updated: DeviceConfig[], done: string) => {
+    setDevices(updated);
+    try {
+      await updateConfig({ devices: updated });
+      showToast(`Device ${done} & synced to server`);
+    } catch (e) {
+      console.error('[Config] Auto-save failed:', e);
+      showToast(`Device ${done} locally (server sync failed)`);
+    }
+  }, [showToast]);
+
+  const openDevicePanel = (idx: number | null) => {
+    if (panelOpen || displayPanelOpen || wallPanelOpen || tubePanelOpen) return;
+    const target = homeTargetRef.current;
+    setDeviceEditIdx(idx);
+    setPosition(idx !== null ? devices[idx].position : { x: target?.x ?? 0, y: 1, z: target?.z ?? 0 });
+    posUndoStackRef.current = [];
+    setDevicePanelOpen(true);
+  };
+
+  const handleCloseDevicePanel = useCallback(() => {
+    setDevicePanelOpen(false);
+    clearPreview();
+    exitPlacingMode();
+    setDeviceEditIdx(null);
+  }, [clearPreview, exitPlacingMode]);
+  const handleCloseDevicePanelRef = useRef(handleCloseDevicePanel);
+  handleCloseDevicePanelRef.current = handleCloseDevicePanel;
+
+  const handleSaveDevice = (cfg: DeviceConfig) => {
+    handleCloseDevicePanel();
+    void saveDevices(deviceEditIdx !== null ? devices.map((d, i) => (i === deviceEditIdx ? cfg : d)) : [...devices, cfg], 'saved');
+  };
+
+  const handleDeleteDevice = (idx: number) => {
+    if (devicePanelOpen) handleCloseDevicePanel();
+    void saveDevices(devices.filter((_, i) => i !== idx), 'deleted');
+  };
+
+  const handleDuplicateDevice = (idx: number) => {
+    const src = devices[idx];
+    void saveDevices([...devices, {
+      ...src, id: generateUUID(), label: `${src.label} (copy)`, position: { ...src.position, x: src.position.x + 0.5 },
+    }], 'duplicated');
+  };
+
+  // Preview ball with the drag arrows
+  useEffect(() => {
+    if (!devicePanelOpen) return;
+    if (draggingGizmoRef.current && previewMeshRef.current) {
+      previewMeshRef.current.position.set(position.x, position.y, position.z);
+      return;
+    }
+    updatePreviewMesh(position, 'sphere', { diameter: 0.2 });
+  }, [position, devicePanelOpen, updatePreviewMesh]);
+
+  // Areas for "Clean one room"
+  useEffect(() => {
+    if (!devicePanelOpen || areas.length > 0) return;
+    const { mode, haSettings } = getSetting('connection');
+    if (mode !== 'live' || !haSettings.url || !haSettings.token) return;
+    const conn = new HAConnection(
+      { url: haSettings.url, port: haSettings.port, token: haSettings.token },
+      {
+        onStatusChanged: (status) => {
+          if (status !== 'connected') return;
+          conn.request({ type: 'config/area_registry/list' })
+            .then((list) => setAreas((list as { area_id: string; name: string }[]).map((a) => ({ entity_id: a.area_id, friendly_name: a.name }))))
+            .catch((e) => console.warn('[Editor] Areas not available:', e))
+            .finally(() => conn.dispose());
+        },
+      },
+    );
+    conn.connect();
+    return () => conn.dispose();
+  }, [devicePanelOpen, areas.length]);
+
+  const shownDevices = useMemo(
+    () => devices.filter((_, i) => !(devicePanelOpen && i === deviceEditIdx)),
+    [devices, devicePanelOpen, deviceEditIdx],
+  );
+
   // --- Shadow wall handlers ---
 
   const handleAddWall = useCallback(() => {
@@ -1723,12 +1828,12 @@ export default function ConfigEditor() {
   // Save config to server
   const handleSaveConfig = useCallback(async () => {
     try {
-      await updateConfig({ lights, lightGroups, displays, shadowWalls, tubes });
-      showToast(`Saved ${lights.length} lights + ${displays.length} displays + ${shadowWalls.length} walls + ${tubes.length} tubes to server`);
+      await updateConfig({ lights, lightGroups, displays, shadowWalls, devices, tubes });
+      showToast(`Saved ${lights.length} lights + ${devices.length} devices + ${displays.length} displays + ${shadowWalls.length} walls + ${tubes.length} tubes to server`);
     } catch (e) {
       alert('Failed to save config: ' + (e instanceof Error ? e.message : e));
     }
-  }, [lights, displays, shadowWalls, tubes, showToast]);
+  }, [lights, lightGroups, displays, shadowWalls, devices, tubes, showToast]);
 
   // Load config from server
   const handleLoadConfig = useCallback(async () => {
@@ -1737,6 +1842,7 @@ export default function ConfigEditor() {
       setLights(config.lights || []);
       setLightGroups(config.lightGroups || []);
       setDisplays(config.displays || []);
+      setDevices(config.devices || []);
       setShadowWalls(config.shadowWalls || []);
       setTubes(config.tubes || []);
       tubesRef.current = config.tubes || [];
@@ -1754,7 +1860,7 @@ export default function ConfigEditor() {
         }
         renderMockupLabels(tubeMeshMapRef.current);
       }
-      showToast(`Loaded ${config.lights?.length || 0} lights + ${config.displays?.length || 0} displays + ${config.shadowWalls?.length || 0} walls + ${config.tubes?.length || 0} tubes`);
+      showToast(`Loaded ${config.lights?.length || 0} lights + ${config.devices?.length || 0} devices + ${config.displays?.length || 0} displays + ${config.shadowWalls?.length || 0} walls + ${config.tubes?.length || 0} tubes`);
     } catch (e) {
       alert('Failed to load config: ' + (e instanceof Error ? e.message : e));
     }
@@ -1780,6 +1886,13 @@ export default function ConfigEditor() {
             onClick={() => setEditorMode('lights')}
           >
             Lights ({lights.length})
+          </button>
+          <button
+            className={`editor-tab${editorMode === 'devices' ? ' active' : ''}`}
+            data-tab="devices"
+            onClick={() => setEditorMode('devices')}
+          >
+            Devices ({devices.length})
           </button>
           <button
             className={`editor-tab${editorMode === 'displays' ? ' active' : ''}`}
@@ -1819,6 +1932,14 @@ export default function ConfigEditor() {
               onRenameGroup={handleRenameGroup}
               onDeleteGroup={handleDeleteGroup}
             />
+          ) : editorMode === 'devices' ? (
+            <DeviceList
+              devices={devices}
+              selectedIdx={deviceEditIdx}
+              onSelect={openDevicePanel}
+              onDelete={handleDeleteDevice}
+              onDuplicate={handleDuplicateDevice}
+            />
           ) : editorMode === 'displays' ? (
             <DisplayList
               displays={displays}
@@ -1851,6 +1972,10 @@ export default function ConfigEditor() {
             <button className="btn btn-primary editor-add-btn" onClick={handleAddLight}>
               + Add Light
             </button>
+          ) : editorMode === 'devices' ? (
+            <button className="btn btn-primary editor-add-btn" onClick={() => openDevicePanel(null)}>
+              + Add Device
+            </button>
           ) : editorMode === 'displays' ? (
             <button className="btn btn-primary editor-add-btn" onClick={handleAddDisplay}>
               + Add Display
@@ -1876,8 +2001,19 @@ export default function ConfigEditor() {
       {/* 3D Canvas */}
       <div className="canvas-area editor-canvas">
         <canvas ref={canvasRef} />
+        {modelReady && (
+          <div className={`editor-markers${placingMode ? ' placing' : ''}`}>
+            <SceneMarkers
+              ctx={sceneCtxRef.current}
+              devices={shownDevices}
+              states={NO_STATES}
+              follow
+              onEdit={(d) => { if (!devicePanelOpen) { setEditorMode('devices'); openDevicePanel(devices.indexOf(d)); } }}
+            />
+          </div>
+        )}
         <div className={`mode-banner${placingMode ? ' visible' : ''}`}>
-          {displayPanelOpen ? 'Click on a wall surface to place display' : wallPanelOpen ? 'Click on the model to place wall' : 'Click on the model to place light'}
+          {displayPanelOpen ? 'Click on a wall surface to place display' : wallPanelOpen ? 'Click on the model to place wall' : devicePanelOpen ? 'Click on the model to place device' : 'Click on the model to place light'}
         </div>
         <div className="coord-readout">{coordText}</div>
         <div className={`toast${toastVisible ? ' show' : ''}`}>{toastMsg}</div>
@@ -1910,6 +2046,20 @@ export default function ConfigEditor() {
           onPreviewChange={handleDisplayPreviewChange}
           placingMode={placingMode}
           haEntities={haEntities}
+        />
+
+        <DeviceForm
+          open={devicePanelOpen}
+          editDevice={deviceEditIdx !== null ? devices[deviceEditIdx] : null}
+          position={position}
+          onPositionChange={handlePositionChange}
+          onSave={handleSaveDevice}
+          onClose={handleCloseDevicePanel}
+          onEnterPlacingMode={enterPlacingMode}
+          onExitPlacingMode={exitPlacingMode}
+          placingMode={placingMode}
+          haEntities={haEntities}
+          areas={areas}
         />
 
         <ShadowWallForm

@@ -76,6 +76,15 @@ export async function uploadModel(file: File): Promise<void> {
   await dbSaveModel(file);
 }
 
+/** Swap the model and keep everything else. A broken file never replaces the current model. */
+export async function replaceModel(file: File): Promise<void> {
+  const head = file.size >= 12 ? new DataView(await file.slice(0, 12).arrayBuffer()) : null;
+  if (head?.getUint32(0, true) !== 0x46546c67 || head.getUint32(8, true) !== file.size) {
+    throw new Error('Not a complete .glb file');
+  }
+  await dbSaveModel(file);
+}
+
 /** Get the GLB model blob. */
 export async function getModelBlob(): Promise<Blob | null> {
   return dbGetModel();

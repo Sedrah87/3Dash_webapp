@@ -7,3 +7,4 @@
 - Light color temperature uses `color_temp_kelvin` (`color_temp` was removed in Home Assistant 2026.3).
 - `card/3dash-card.js`: dashboard card.
 - Removed the original publishing workflows.
+- `Replace Model` in the system settings swaps only the model file.

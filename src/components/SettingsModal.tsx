@@ -9,10 +9,11 @@ import {
 } from 'lucide-react';
 import { buildWsUrl, type HAConnectionStatus } from '../services/haWebSocket';
 import type { HASettings } from '../types';
-import { getConfig, resetConfig, updateConfig, exportBackup, importBackup } from '../services/configApi';
+import { getConfig, resetConfig, updateConfig, exportBackup, importBackup, replaceModel } from '../services/configApi';
 import { SERVER_MODE } from '../services/serverApi';
 import { clearSettings, getSetting, getSettings, updateSettings } from '../services/settingsStore';
 import { useDemoMode } from '../contexts/DemoModeContext';
+import { useSimulationMode } from '../contexts/SimulationModeContext';
 import { useCameraControls, type CameraControlsFlags } from '../contexts/CameraControlsContext';
 import {
   useTheme,
@@ -145,6 +146,7 @@ export default function SettingsModal({
 }: Props) {
   const navigate = useNavigate();
   const { demoMode, setDemoMode } = useDemoMode();
+  const { simulationMode } = useSimulationMode();
   const { desktop, mobile, toggleDesktop, toggleMobile } = useCameraControls();
   const { theme, resolved, setTheme, refreshAppearance } = useTheme();
 
@@ -162,6 +164,9 @@ export default function SettingsModal({
   const [longitude, setLongitude] = useState('');
   const importInputRef = useRef<HTMLInputElement>(null);
   const [importStatus, setImportStatus] = useState<'idle' | 'success' | 'error'>('idle');
+  const modelInputRef = useRef<HTMLInputElement>(null);
+  const [modelSwap, setModelSwap] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
+  const [modelSwapError, setModelSwapError] = useState('');
   const [homeViewReset, setHomeViewReset] = useState<'idle' | 'done'>('idle');
 
   // Appearance state
@@ -1023,6 +1028,49 @@ export default function SettingsModal({
                     />
                   </div>
                 </div>
+
+                {!simulationMode && (
+                <div className="settings-section">
+                  <div className="settings-section-label">3D Model</div>
+                  <div className="settings-actions">
+                    <button
+                      className={`settings-action-btn${modelSwap === 'success' ? ' ha-ok' : modelSwap === 'error' ? ' ha-err' : ''}`}
+                      disabled={modelSwap === 'uploading' || modelSwap === 'success'}
+                      onClick={() => modelInputRef.current?.click()}
+                    >
+                      {modelSwap === 'uploading' ? 'Uploading\u2026' : modelSwap === 'success' ? '\u2713 Replaced' : 'Replace Model'}
+                    </button>
+                    <input
+                      ref={modelInputRef}
+                      type="file"
+                      accept=".glb"
+                      style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden', opacity: 0 }}
+                      onChange={async (e) => {
+                        const input = e.target;
+                        const file = input.files?.[0];
+                        if (!file) return;
+                        setModelSwap('uploading');
+                        try {
+                          await replaceModel(file);
+                          setModelSwap('success');
+                          setTimeout(() => window.location.reload(), 800);
+                        } catch (err) {
+                          setModelSwapError(err instanceof Error ? err.message : String(err));
+                          setModelSwap('error');
+                        }
+                        input.value = '';
+                      }}
+                    />
+                  </div>
+                  <div role="status" style={{ marginTop: 8, fontSize: 10, color: modelSwap === 'error' ? 'var(--red)' : 'var(--muted)' }}>
+                    {modelSwap === 'error'
+                      ? `Not replaced: ${modelSwapError}. The current model is unchanged.`
+                      : modelSwap === 'uploading'
+                        ? 'Keep this page open until the upload is done.'
+                        : 'Lights, displays and settings are kept.'}
+                  </div>
+                </div>
+                )}
 
                 <div className="settings-section">
                   <div className="settings-section-label">DEBUG</div>

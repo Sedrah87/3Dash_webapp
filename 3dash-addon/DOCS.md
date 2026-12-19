@@ -18,6 +18,12 @@ type: custom:threedash-card
 
 Options: `slug` (the app's full slug, only needed without the sidebar entry) and `height` (default: full height).
 
+## Replace the model
+
+**Settings → System → Replace Model** swaps only the `.glb` file, for all devices. Lights, displays, walls and settings are kept.
+
+Everything is placed by coordinates, so export the new file with the same origin, orientation and scale. Otherwise the lights end up in the wrong place. If the camera looks off afterwards, use **Reset** under Home View in the settings.
+
 ## Good to know
 
 - Models can be up to 500 MB, but every device has to load the whole file. Smaller models start faster, especially on phones.

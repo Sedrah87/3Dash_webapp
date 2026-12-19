@@ -23,11 +23,15 @@ export interface SceneContext {
   sunLight: DirectionalLight;
   glowLayer: GlowLayer | null;
   highlightLayer: HighlightLayer | null;
+  /** Draw at full speed for a moment (only needed in the compact view). */
+  wake: (ms?: number) => void;
   dispose: () => void;
 }
 
 export interface CreateSceneOptions {
   enableGlow?: boolean;
+  /** Transparent background, fixed camera, and few frames while nothing changes. */
+  compact?: boolean;
 }
 
 export function createScene(
@@ -49,7 +53,7 @@ export function createScene(
   engine.disableUniformBuffers = true;
 
   const scene = new Scene(engine);
-  scene.clearColor = new Color4(0.04, 0.055, 0.1, 1);
+  scene.clearColor = options?.compact ? new Color4(0, 0, 0, 0) : new Color4(0.04, 0.055, 0.1, 1);
 
   // Linear fog to fade the ground grid edges into the background
   scene.fogMode = Scene.FOGMODE_LINEAR;
@@ -79,7 +83,7 @@ export function createScene(
   camera.lowerRadiusLimit = 5;
   camera.upperRadiusLimit = 60;
   camera.wheelPrecision = 5;
-  camera.attachControl(canvas, true);
+  if (!options?.compact) camera.attachControl(canvas, true);
 
   // Ambient fill light — gentle fill so HA lights stand out
   const hemiLight = new HemisphericLight('hemi', new Vector3(0, 1, 0), scene);
@@ -108,7 +112,15 @@ export function createScene(
   }
 
   // Render loop
-  engine.runRenderLoop(() => scene.render());
+  let awakeUntil = 0;
+  let lastFrame = 0;
+  const wake = (ms = 1500) => { awakeUntil = Math.max(awakeUntil, performance.now() + ms); };
+  engine.runRenderLoop(() => {
+    const now = performance.now();
+    if (options?.compact && now > awakeUntil && now - lastFrame < 1000) return;
+    lastFrame = now;
+    scene.render();
+  });
 
   const onResize = () => engine.resize();
   window.addEventListener('resize', onResize);
@@ -120,7 +132,7 @@ export function createScene(
     engine.dispose();
   }
 
-  return { engine, scene, camera, hemiLight, sunLight, glowLayer, highlightLayer, dispose };
+  return { engine, scene, camera, hemiLight, sunLight, glowLayer, highlightLayer, wake, dispose };
 }
 
 /**

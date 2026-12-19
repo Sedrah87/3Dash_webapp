@@ -24,6 +24,13 @@ function toSolarTime(clockMinutes: number, longitude: number, dayOfYear: number)
   return clockMinutes + longitudeCorrection + eot;
 }
 
+let compactAmbient = false;
+
+/** Keep the plan readable at night (compact view). */
+export function keepPlanReadable(): void {
+  compactAmbient = true;
+}
+
 export function updateSunPosition(
   sun: DirectionalLight,
   hemi: HemisphericLight,
@@ -80,6 +87,10 @@ export function updateSunPosition(
     sun.intensity = 0;
     hemi.intensity = 0.08;
     hemi.diffuse = new Color3(0.2, 0.25, 0.4);
+  }
+  if (compactAmbient && hemi.intensity < 0.4) {
+    hemi.intensity = 0.4;
+    hemi.diffuse = new Color3(0.6, 0.66, 0.8);
   }
 }
 

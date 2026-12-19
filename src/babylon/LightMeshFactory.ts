@@ -230,7 +230,7 @@ export function createLightMesh(
 /** Positions of parts at least PART_DISTANCE apart (max. MAX_PART_LIGHTS). */
 const PART_DISTANCE = 0.75;
 const MAX_PART_LIGHTS = 4;
-function separateParts(parts: LightPart[]): Vector3[] {
+export function separateParts(parts: LightPart[]): Vector3[] {
   const spots: Vector3[] = [];
   for (const p of parts) {
     const v = new Vector3(p.position.x, p.position.y, p.position.z);

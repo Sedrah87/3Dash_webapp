@@ -5,7 +5,10 @@ import { HashRouter } from 'react-router-dom';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import { SERVER_MODE, loadServerConfig, watchServerChanges } from './services/serverApi';
+import { COMPACT } from './services/compactMode';
 import './App.css';
+
+if (COMPACT) document.documentElement.classList.add('compact');
 
 const root = createRoot(document.getElementById('root')!);
 

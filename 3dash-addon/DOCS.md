@@ -18,6 +18,8 @@ type: custom:threedash-card
 
 Options: `slug` (the app's full slug, only needed without the sidebar entry) and `height` (default: full height).
 
+For a small card, use `view: compact`: the plan from above with lamp buttons. Tap switches a lamp, hold opens its dialog. More options: `aspect_ratio` (default 1), `textures: false` for the sketch style, and `navigation_path` for a button to a full view.
+
 ## Replace the model
 
 **Settings → System → Replace Model** swaps only the `.glb` file, for all devices. Lights, displays, walls and settings are kept.

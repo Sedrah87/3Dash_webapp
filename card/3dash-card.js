@@ -4,14 +4,22 @@
  * type: custom:threedash-card
  * slug: abcd1234_3dash_shared   # optional, found through the sidebar entry
  * height: 600px                 # optional, default: full height
+ * view: compact                 # optional, plan from above for a small card
+ * textures: false               # optional, compact view in sketch style
+ * aspect_ratio: 1.05            # optional, compact view without height, default 1
+ * navigation_path: /my/view     # optional, compact view: button that opens this page
  */
 const COOKIE_PATH = '/api/hassio_ingress/';
 const CHECK_MS = 60000;
 
 class ThreeDashCard extends HTMLElement {
   setConfig(config) {
+    const reload = this._frame && ['view', 'textures', 'slug', 'navigation_path'].some((k) => this._config[k] !== config[k]);
     this._config = config;
-    if (this._frame) this._frame.style.height = this._height();
+    if (reload) {
+      this.disconnectedCallback();
+      this.connectedCallback();
+    } else if (this._frame) this._setSize(this._frame);
   }
 
   set hass(hass) {
@@ -19,9 +27,14 @@ class ThreeDashCard extends HTMLElement {
     this._start();
   }
 
-  connectedCallback() { this._start(); }
+  connectedCallback() {
+    this._onMessage ??= (e) => this._message(e);
+    window.addEventListener('message', this._onMessage);
+    this._start();
+  }
 
   disconnectedCallback() {
+    window.removeEventListener('message', this._onMessage);
     clearInterval(this._timer);
     clearTimeout(this._retry);
     this._started = false;
@@ -32,7 +45,36 @@ class ThreeDashCard extends HTMLElement {
   getGridOptions() { return { columns: 'full', rows: 'auto', min_columns: 6 }; }
   static getStubConfig() { return {}; }
 
-  _height() { return this._config?.height ?? 'calc(100vh - var(--header-height, 56px))'; }
+  get _compact() { return this._config?.view === 'compact'; }
+
+  _setSize(frame) {
+    const { height, aspect_ratio: ratio } = this._config;
+    frame.style.height = height ?? (this._compact ? 'auto' : 'calc(100vh - var(--header-height, 56px))');
+    frame.style.aspectRatio = this._compact && !height ? String(ratio ?? 1) : '';
+  }
+
+  /** The compact view asks for Home Assistant's dialog of a lamp. */
+  _message(e) {
+    if (!this._frame || e.source !== this._frame.contentWindow || e.origin !== location.origin) return;
+    if (e.data?.type !== '3dash-more-info' || typeof e.data.entityId !== 'string') return;
+    this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: e.data.entityId }, bubbles: true, composed: true }));
+  }
+
+  _openButton(path) {
+    const button = document.createElement('ha-icon-button');
+    button.label = '3D';
+    button.title = '3D';
+    button.style.cssText = 'position:absolute;top:4px;right:4px;color:var(--secondary-text-color)';
+    const icon = document.createElement('ha-icon');
+    icon.setAttribute('icon', 'mdi:arrow-expand');
+    icon.style.display = 'flex';
+    button.append(icon);
+    button.addEventListener('click', () => {
+      history.pushState(null, '', path);
+      window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+    });
+    return button;
+  }
 
   _slug() {
     if (this._config.slug) return this._config.slug;
@@ -63,12 +105,21 @@ class ThreeDashCard extends HTMLElement {
       await this._newSession();
       if (!this.isConnected) return;
       const frame = document.createElement('iframe');
-      frame.src = info.ingress_url;
+      const query = this._compact ? `?view=compact&textures=${this._config.textures === false ? 0 : 1}` : '';
+      frame.src = info.ingress_url + query;
       frame.title = '3Dash';
       frame.allow = 'fullscreen';
-      frame.style.cssText = `display:block;width:100%;border:0;height:${this._height()}`;
+      frame.style.cssText = 'display:block;width:100%;border:0;color-scheme:normal;background:transparent';
+      this._setSize(frame);
       this._frame = frame;
-      this.replaceChildren(frame);
+      if (this._compact) {
+        const card = document.createElement('ha-card');
+        card.style.cssText = 'display:block;position:relative;overflow:hidden';
+        card.append(frame);
+        const path = this._config.navigation_path;
+        if (typeof path === 'string' && path.startsWith('/')) card.append(this._openButton(path));
+        this.replaceChildren(card);
+      } else this.replaceChildren(frame);
       clearInterval(this._timer);
       this._timer = setInterval(() => this._keepAlive(), CHECK_MS);
     } catch (e) {

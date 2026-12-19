@@ -127,7 +127,7 @@ export async function loadModel(
     .forEach((l) => l.setEnabled(false));
 
   // Apply white cartoon style or keep original textures depending on user setting.
-  raiseLightLimit(scene, result.meshes);
+  raiseLightLimit(result.meshes);
   applyRenderStyle(scene, solidMeshes, {
     showTextures: options?.showTextures ?? false,
     sketchColor: options?.sketchColor ?? '#ffffff',
@@ -142,6 +142,9 @@ export async function loadModel(
 
 const CARTOON_MAT_NAME = 'cartoon_white';
 
+/** Babylon's default is 4, including sky and sun. Uniform blocks are off (SceneManager), so more are fine. */
+const MAX_LIGHTS = 48;
+
 function getOrCreateCartoonMaterial(scene: Scene): StandardMaterial {
   const existing = scene.getMaterialByName(CARTOON_MAT_NAME);
   if (existing) return existing as StandardMaterial;
@@ -151,7 +154,7 @@ function getOrCreateCartoonMaterial(scene: Scene): StandardMaterial {
   mat.specularColor = new Color3(0.1, 0.1, 0.1);
   mat.backFaceCulling = false;
   mat.twoSidedLighting = true;
-  mat.maxSimultaneousLights = maxLightsPerMaterial(scene);
+  mat.maxSimultaneousLights = MAX_LIGHTS;
   return mat;
 }
 
@@ -176,23 +179,11 @@ interface RenderStyleOptions {
  * Apply either the cartoon (sketch) style or the original textured materials.
  * Stores each mesh's original material once so the modes can be toggled at runtime.
  */
-/**
- * How many lights one material may use. Babylon's default is 4 (including sky
- * and sun), which leaves only two lamps. Each light needs a uniform block, so
- * stay below what the GPU offers (4 are kept for scene, mesh and material).
- */
-function maxLightsPerMaterial(scene: Scene): number {
-  const gl = scene.getEngine().getRenderingCanvas()?.getContext('webgl2');
-  const blocks = gl ? (gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_BLOCKS) as number) : 12;
-  return Math.max(4, Math.min(48, blocks - 4));
-}
-
 /** Raise the light limit on the materials that came with the model. */
-function raiseLightLimit(scene: Scene, meshes: AbstractMesh[]): void {
-  const limit = maxLightsPerMaterial(scene);
+function raiseLightLimit(meshes: AbstractMesh[]): void {
   for (const mesh of meshes) {
     const mat = mesh.material as { maxSimultaneousLights?: number } | null;
-    if (mat && mat.maxSimultaneousLights !== undefined) mat.maxSimultaneousLights = limit;
+    if (mat && mat.maxSimultaneousLights !== undefined) mat.maxSimultaneousLights = MAX_LIGHTS;
   }
 }
 

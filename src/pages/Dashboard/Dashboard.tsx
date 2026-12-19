@@ -22,6 +22,7 @@ import {
 } from '../../babylon/DisplayMeshFactory';
 import { getConfig, updateConfig, getModelBlob } from '../../services/configApi';
 import { storageKey } from '../../services/serverApi';
+import { COMPACT } from '../../services/compactMode';
 import { getEntityCache, setEntityCache } from '../../services/entityCache';
 import type { HAEntityOption } from '../../components/EntityPicker';
 import { getSetting, updateSettings, type HomeViewPose } from '../../services/settingsStore';
@@ -32,11 +33,12 @@ import { useSimulationMode } from '../../contexts/SimulationModeContext';
 import { useCameraControls } from '../../contexts/CameraControlsContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { miredToKelvin, kelvinToRGB } from '../../utils/color';
-import { updateSunPosition, minutesToLabel } from '../../babylon/SunController';
+import { updateSunPosition, minutesToLabel, keepPlanReadable } from '../../babylon/SunController';
 import { createWeatherEffects, type WeatherEffectsContext } from '../../babylon/WeatherEffects';
 import { fetchWeather, type WeatherData } from '../../services/weatherApi';
 import { showGroundGrid, hideGroundGrid, syncGridColors, disposeGroundGrid, createModelShadow } from '../../babylon/GroundGrid';
 import { createTubeMeshes, updateTubeValue, disposeAllTubes, setTubeTheme, type TubeMap } from '../../babylon/TubeMeshFactory';
+import CompactMarkers from '../../components/CompactMarkers';
 import HUD from '../../components/HUD';
 import LightModal from '../../components/LightModal';
 import RemoteModal from '../../components/RemoteModal';
@@ -52,6 +54,10 @@ import type { AppConfig, DisplayConfig, LightConfig, RemoteButton, HAState, Card
 import './Dashboard.css';
 
 const LONG_PRESS_MS = 500;
+
+const NO_LIGHTS: LightConfig[] = [];
+
+if (COMPACT) keepPlanReadable();
 
 export default function Dashboard() {
   const { demoMode } = useDemoMode();
@@ -75,6 +81,7 @@ export default function Dashboard() {
   }>>(new Map());
   const [sceneReady, setSceneReady] = useState(false);
 
+  const [compactStates, setCompactStates] = useState<Record<string, HAState>>({});
   const [lightsOnCount, setLightsOnCount] = useState(0);
   const [haStatus, setHaStatus] = useState<HAConnectionStatus>('disconnected');
   const [haSettingsVersion, setHaSettingsVersion] = useState(0);
@@ -100,7 +107,7 @@ export default function Dashboard() {
   const [displayModalStates, setDisplayModalStates] = useState<Record<string, HAState>>({});
 
   const [defaultTarget, setDefaultTarget] = useState<{ x: number; y: number; z: number } | null>(null);
-  const modelSizeRef = useRef<{ x: number; z: number } | null>(null);
+  const modelSizeRef = useRef<{ x: number; y: number; z: number } | null>(null);
   const modelDiagonalRef = useRef(1);
   const [debugOpen, setDebugOpen] = useState(false);
   const [homeViewSetting, setHomeViewSetting] = useState(false);
@@ -167,7 +174,7 @@ export default function Dashboard() {
   // Sync 3D background with theme (respects custom bgColor)
   const syncSceneBg = useCallback(() => {
     const scene = sceneCtxRef.current?.scene;
-    if (!scene) return;
+    if (!scene || COMPACT) return;
     const customBg = getSetting('appearance').bgColor;
     if (customBg) {
       const n = parseInt(customBg.replace('#', ''), 16);
@@ -320,6 +327,12 @@ export default function Dashboard() {
 
     const fov = camera.fov; // vertical FOV in radians
     const aspect = canvas.clientWidth / canvas.clientHeight;
+
+    if (COMPACT) {
+      // Fill the card. The tops of the walls are closest to the camera, so fit those.
+      const half = Math.tan(fov / 2) * 0.97;
+      return ms.y + Math.max(ms.z / 2 / half, ms.x / 2 / (half * aspect));
+    }
 
     // Visible extents at target plane:
     //   visibleHeight = 2 * radius * tan(fov/2)
@@ -490,6 +503,10 @@ export default function Dashboard() {
   const applyLightState = useCallback(
     (entityId: string, state: HAState) => {
       lastStatesRef.current[entityId] = state;
+      if (COMPACT) {
+        setCompactStates((prev) => ({ ...prev, [entityId]: state }));
+        sceneCtxRef.current?.wake();
+      }
       const entry = meshMapRef.current[entityId];
       if (!entry || !entry.light) return;
 
@@ -655,8 +672,9 @@ export default function Dashboard() {
 
     let disposed = false;
     let weatherIntervalRef: ReturnType<typeof setInterval> | null = null;
-    const ctx = createScene(canvas, { enableGlow: true });
+    const ctx = createScene(canvas, { enableGlow: true, compact: COMPACT });
     sceneCtxRef.current = ctx;
+    ctx.wake(10_000);
 
     let pressTimer: ReturnType<typeof setTimeout> | null = null;
     let pressedEntity: string | null = null;
@@ -730,7 +748,7 @@ export default function Dashboard() {
         ctx.camera.lowerRadiusLimit = result.diagonal * 0.27;
         ctx.camera.upperRadiusLimit = result.diagonal * 5;
 
-        modelSizeRef.current = { x: result.size.x, z: result.size.z };
+        modelSizeRef.current = { x: result.size.x, y: result.size.y, z: result.size.z };
         modelDiagonalRef.current = result.diagonal;
 
         const savedPose = getSetting('controls').homeView;
@@ -745,11 +763,12 @@ export default function Dashboard() {
           target.y = 0;
           ctx.camera.target = target;
           ctx.camera.alpha = Tools.ToRadians(270);
-          ctx.camera.beta = Tools.ToRadians(0.5);
+          ctx.camera.beta = Tools.ToRadians(COMPACT ? 0.01 : 0.5);
           ctx.camera.radius = computeIdealRadius();
         }
 
-        createModelShadow(ctx.scene, result.center, result.size);
+        if (!COMPACT) createModelShadow(ctx.scene, result.center, result.size);
+        ctx.wake(10_000);
 
         setDefaultTarget({ x: result.center.x, y: 0, z: result.center.z });
 
@@ -821,7 +840,7 @@ export default function Dashboard() {
         }
 
         // Create tube meshes
-        const tubeConfigs = config.tubes || [];
+        const tubeConfigs = COMPACT ? [] : config.tubes || [];
         for (const tc of tubeConfigs) {
           tubeMapRef.current[tc.id] = createTubeMeshes(ctx.scene, tc, ctx.glowLayer);
         }
@@ -1412,6 +1431,7 @@ export default function Dashboard() {
 
   // Keyboard shortcuts
   useEffect(() => {
+    if (COMPACT) return;
     const handler = (e: KeyboardEvent) => {
       // Skip shortcuts when typing in an input
       const tag = (e.target as HTMLElement)?.tagName;
@@ -1446,7 +1466,7 @@ export default function Dashboard() {
   // 3-finger touch to reset view (mobile)
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || COMPACT) return;
     const handler = (e: TouchEvent) => {
       if (e.touches.length === 3) {
         e.preventDefault();
@@ -1574,12 +1594,54 @@ export default function Dashboard() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const observer = new ResizeObserver(() => {
-      sceneCtxRef.current?.engine.resize();
+      const ctx = sceneCtxRef.current;
+      if (!ctx) return;
+      ctx.engine.resize();
+      if (COMPACT && modelSizeRef.current) {
+        ctx.camera.radius = computeIdealRadius();
+        ctx.wake();
+      }
     });
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, []);
+  }, [computeIdealRadius]);
 
+
+  if (COMPACT) {
+    return (
+      <div className="dashboard-wrapper">
+        <div className="dashboard">
+          <canvas ref={canvasRef} />
+          <HUD
+            latitude={configRef.current?.location.latitude ?? 43.6077}
+            longitude={configRef.current?.location.longitude ?? 3.8766}
+            northOffset={northOffset}
+            sunLight={sceneCtxRef.current?.sunLight ?? null}
+            hemiLight={sceneCtxRef.current?.hemiLight ?? null}
+            sunLiveMode
+            sliderValue={sliderValue}
+            scrubberTime={scrubberTime}
+            onSunLiveModeChange={setSunLiveMode}
+            onSliderValueChange={setSliderValue}
+            onScrubberTimeChange={setScrubberTime}
+          />
+          {sceneReady && (
+            <CompactMarkers
+              ctx={sceneCtxRef.current}
+              lights={configRef.current?.lights ?? NO_LIGHTS}
+              states={compactStates}
+              onToggle={async (entityId) => haRef.current?.callService(entityId.split('.')[0], 'toggle', entityId)}
+            />
+          )}
+          {!sceneReady && (
+            <div className="compact-note" role="status">
+              {modelStatus === 'failed' ? 'The 3D model could not be loaded.' : 'Loading 3D model…'}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="dashboard-wrapper" style={{ '--panel-size': `${(sidePanelConfig?.cards?.length || gridEditMode) ? panelSize : 0}px` } as React.CSSProperties}>

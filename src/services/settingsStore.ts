@@ -2,6 +2,7 @@
 import type { HASettings } from '../types';
 import type { CameraControlsFlags } from '../contexts/CameraControlsContext';
 import { SERVER_MODE, storageKey } from './serverApi';
+import { COMPACT, COMPACT_TEXTURES } from './compactMode';
 import { isSimulationActive } from '../contexts/SimulationModeContext';
 
 type ThemeMode = 'dark' | 'light' | 'auto' | 'system';
@@ -253,6 +254,13 @@ export function setSimulationSettingsOverride(s: AppSettings | null): void {
 export function getSettings(): AppSettings {
   const settings = readSettings();
   if (SERVER_MODE) settings.connection.haSettings = { ...SERVER_HA_SETTINGS };
+  if (COMPACT) {
+    // Fixed look for the small card, independent of this device's full view
+    settings.appearance.hudVisible = false;
+    Object.assign(settings.render, { showTextures: COMPACT_TEXTURES, groundGrid: false, perspective: true });
+    settings.environment.weatherEnabled = false;
+    settings.controls.homeView = null;
+  }
   return settings;
 }
 
@@ -286,6 +294,7 @@ export function updateSettings<K extends SettingsSection>(
   section: K,
   patch: Partial<AppSettings[K]>,
 ): void {
+  if (COMPACT) return;
   if (isSimulationActive()) {
     // Update the in-memory override so the UI reacts, but never persist
     if (simulationSettingsOverride) {

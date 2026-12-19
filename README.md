@@ -54,8 +54,21 @@ To update, choose **Check for updates** in the app store, then reload the 3D vie
 |---|---|---|
 | `slug` | Full slug of the app, only needed without the sidebar entry | found automatically |
 | `height` | Height of the card, such as `600px` | full height |
+| `view` | `compact` shows the plan from above, for a small card | full app |
+| `aspect_ratio` | Compact view: width divided by height, unless `height` is set | `1` |
+| `textures` | Compact view: `false` for the sketch style | `true` |
+| `navigation_path` | Compact view: adds a button that opens this dashboard page | none |
 
 A view of type **Panel** gives the card the whole page.
+
+**Compact view:** a small card for an overview page. Tap a lamp button to switch the lamp, hold it for Home Assistant's dialog. The camera is fixed, so the page still scrolls on touch screens. Needs version 1.4.0 or later.
+
+```yaml
+type: custom:threedash-card
+view: compact
+aspect_ratio: 1.05
+navigation_path: /my-dashboard/3d
+```
 
 ## The 3D model
 
@@ -86,7 +99,7 @@ The data lives in the app's `/data` folder and is part of its Home Assistant bac
 
 | Problem | Solution |
 |---|---|
-| Some lamps do not light up the room | Update to 1.3.3 or later. The number of lights that shine at once depends on the device's GPU. |
+| Some lamps do not light up the room | Update to 1.3.3 or later. |
 | Walls are missing | Export the model again with modifiers applied. |
 | Windows are opaque | Turn on **Textures**, or export the model without panes. |
 | Lights are in the wrong place after replacing the model | Export the model with the same origin, orientation and scale as before. |

@@ -20,6 +20,7 @@ Options: `slug` (the app's full slug, only needed without the sidebar entry) and
 
 ## Good to know
 
+- Models can be up to 500 MB, but every device has to load the whole file. Smaller models start faster, especially on phones.
 - Shared: model, lights, displays, walls, tubes, side panel, location. Per device: theme, camera, home view, render quality.
 - Open dashboards pick up changes from other devices within about 30 seconds.
 - If two devices edit the same section at once, the last change wins.

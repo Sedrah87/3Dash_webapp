@@ -1,3 +1,4 @@
+// Modified for 3Dash Shared, see CHANGES.md
 import { useState, useRef, useCallback } from 'react';
 import { uploadModel } from '../../../services/configApi';
 
@@ -48,9 +49,9 @@ export default function ModelUploadStep({ onComplete }: Props) {
         setUploading(false);
         onComplete();
       }, 400);
-    } catch {
+    } catch (e) {
       clearInterval(progressInterval);
-      setError('Upload failed. Please try again.');
+      setError(`Upload failed. Please try again. (${e instanceof Error ? e.message : e})`);
       setUploading(false);
       setProgress(0);
     }

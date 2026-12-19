@@ -173,7 +173,8 @@ async function handleApi(req, res, route) {
       if (m === 'HEAD') return res.end();
       return pipeline(createReadStream(MODEL_FILE), res);
     }
-    if (m === 'PUT') {
+    // POST: the Supervisor only streams POST bodies, others are capped at 16 MB
+    if (m === 'POST') {
       const previous = revision();
       await receiveModel(req);
       return sendJson(res, 200, { previous, revision: revision() });

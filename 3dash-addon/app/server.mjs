@@ -4025,7 +4025,7 @@ async function handleApi(req, res, route) {
       if (m === "HEAD") return res.end();
       return pipeline(createReadStream(MODEL_FILE), res);
     }
-    if (m === "PUT") {
+    if (m === "POST") {
       const previous = revision();
       await receiveModel(req);
       return sendJson(res, 200, { previous, revision: revision() });

@@ -90,7 +90,8 @@ export async function deleteServerConfig(): Promise<void> {
   dirty = {};
 }
 
-export const saveServerModel = (blob: Blob): Promise<void> => write('model', { method: 'PUT', body: blob });
+// POST, because Home Assistant's ingress limits every other method to 16 MB
+export const saveServerModel = (blob: Blob): Promise<void> => write('model', { method: 'POST', body: blob });
 export const deleteServerModel = (): Promise<void> => write('model', { method: 'DELETE' });
 
 export async function getServerModel(): Promise<Blob | null> {

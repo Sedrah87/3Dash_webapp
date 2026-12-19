@@ -1,101 +1,123 @@
 # 3Dash Shared
 
-Fork of [kdcius/3Dash_webapp](https://github.com/kdcius/3Dash_webapp) (Apache-2.0) with **one setup for all devices**: the Home Assistant app stores the 3D model and config itself and opens through Home Assistant (ingress), so there is no port, no access token and no extra HTTPS setup. See [CHANGES.md](CHANGES.md) and [the app's documentation](3dash-addon/DOCS.md).
+An interactive 3D floorplan for [Home Assistant](https://www.home-assistant.io/), with **one setup for all devices**. Load a 3D model of your home, place your lights in it, and control them from the sidebar or a dashboard.
 
-Build the app's files with `npm ci && npm run build:addon`, and commit `3dash-addon/app`.
+This is a fork of [kdcius/3Dash_webapp](https://github.com/kdcius/3Dash_webapp). The original keeps the model and the setup in each browser. Here, a Home Assistant app stores them on the server:
 
-The original README follows; its add-on installation and storage notes do not apply to this fork.
+- Set up once, and every phone, tablet and computer shows the same home.
+- It opens through Home Assistant, so there is no extra port, no access token and no separate HTTPS setup.
+- A card shows the 3D view inside any dashboard.
+- The model can be replaced without starting over.
 
----
-
-# 3Dash
-
-A 3D floorplan dashboard for [Home Assistant](https://www.home-assistant.io/). Load your own 3D model, map it to your smart home entities, and control everything from an interactive view in your browser.
+[CHANGES.md](CHANGES.md) lists all differences from the original.
 
 ## Features
 
-- **3D floorplan** -- load a custom `.glb` model of your home and navigate it freely
-- **Light control** -- toggle, dim, and color-pick lights directly from the 3D scene (supports on/off, dimmable, RGB, RGBW, and IR remote types)
-- **Wall displays** -- render live sensor data (temperature, humidity, energy, etc.) on surfaces inside the model
-- **Network tubes** -- animated tubes that visualize real-time network throughput
-- **Sun and weather** -- sun position tracks your real location; optional rain/snow particle effects
-- **Side panel** -- configurable cards for scripts, indicators, and graphs
-- **Config editor** -- define lights, displays, shadow walls, and tubes from a built-in UI
-- **Onboarding wizard** -- guided setup for first-time users
-- **Backup / restore** -- export and import your full configuration as a ZIP
-- **Demo mode** -- explore the dashboard without a Home Assistant instance
-- **PWA** -- installable as a progressive web app with offline support
-- **Dark and light themes**
+- **3D floorplan**: load a `.glb` model and move around in it
+- **Lights**: switch, dim and color lights in the scene (on/off, dimmable, warm/cold, RGB, RGBW and IR remote)
+- **Wall displays**: show sensor values on surfaces inside the model
+- **Network tubes**: animated tubes for network throughput
+- **Sun and weather**: the sun follows your location, with optional rain, snow and clouds
+- **Side panel**: cards for scripts, indicators and graphs
+- **Editor**: place lights, displays, shadow walls and tubes in the browser
+- **Backup**: export and import the setup as a ZIP file
+- **Two looks**: the model's own materials, or a sketch style
 
-## Tech stack
+## Installation
 
-React, TypeScript, Babylon.js, Vite, Home Assistant WebSocket API.
+You need a Home Assistant installation that supports apps (formerly called add-ons), on `amd64` or `aarch64`.
 
-## Getting started
+[![Add repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FSedrah87%2F3Dash_webapp%23server-storage)
 
-### Option 1 -- GitHub hosted version
+1. Use the button, or open the app store in Home Assistant's settings, choose **Repositories** in the menu and add this address, including the part after `#`:
 
-Use the hosted version directly at **https://kdcius.github.io/3Dash_webapp/**.
+   ```
+   https://github.com/Sedrah87/3Dash_webapp#server-storage
+   ```
 
-No installation required. Your Home Assistant instance must be accessible over HTTPS for the WebSocket connection to work from the hosted page.
+2. Install **3Dash Shared**, start it and turn on **Show in sidebar**.
+3. Open **3Dash** in the sidebar. Choose **Connect to Home Assistant** to upload a model, or **Import Backup** to take over an existing 3Dash setup.
 
-### Option 2 -- Home Assistant add-on
+To update, choose **Check for updates** in the app store, then reload the 3D view on each device.
 
-The easiest way to self-host. Runs on the same machine as your Home Assistant instance.
+## Dashboard card
 
-[![Add repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fkdcius%2F3Dash_webapp)
+1. Copy [`card/3dash-card.js`](card/3dash-card.js) to `config/www/3dash-card.js`.
+2. Add `/local/3dash-card.js` as a JavaScript module under the dashboard resources.
+3. Add the card:
 
-Or manually:
+   ```yaml
+   type: custom:threedash-card
+   ```
 
-1. In Home Assistant, go to **Settings > Add-ons > Add-on Store**.
-2. Open the overflow menu and select **Repositories**.
-3. Add `https://github.com/kdcius/3Dash_webapp`.
-4. Install **3Dash** from the store and start it.
-5. Open `http://<your-ha-ip>:8099` in your browser.
+| Option | Meaning | Default |
+|---|---|---|
+| `slug` | Full slug of the app, only needed without the sidebar entry | found automatically |
+| `height` | Height of the card, such as `600px` | full height |
 
-> When running behind HTTPS, the add-on automatically uses `wss://` for the WebSocket connection. If you use a self-signed certificate, your browser must trust it for the connection to work.
+A view of type **Panel** gives the card the whole page.
 
-### Option 3 -- Self-host on any machine
+## The 3D model
 
-For advanced users who want to build and serve 3Dash themselves.
+- **Format:** one `.glb` file in meters, up to 500 MB. Every device loads the whole file, so smaller is better, especially on phones. Large textures and very detailed furniture are the usual causes of big files.
+- **Exporting from Blender:** turn on **Apply Modifiers**, otherwise walls made by modifiers are missing. Limit the export to visible and renderable objects to leave out helper objects.
+- **Replacing it:** **Settings → System → Replace Model** swaps only the file, for all devices. Lights and settings stay. Keep the same origin, orientation and scale, because everything is placed by coordinates.
+
+**Settings → Render → Textures** chooses the look. *On* uses the model's materials, including transparent glass. *Off* (the default) draws everything in one opaque color, so window panes are no longer see-through.
+
+## What is shared
+
+| Shared by all devices | Separate on each device |
+|---|---|
+| 3D model | Theme |
+| Lights, displays, shadow walls, tubes | Camera and home view |
+| Side panel | Render settings |
+| Location | |
+
+Open dashboards pick up changes from other devices within about 30 seconds. If two devices edit the same section at once, the last change wins.
+
+The data lives in the app's `/data` folder and is part of its Home Assistant backup.
+
+**Access:** every Home Assistant user who can open the app can edit the setup and control devices with the app's rights.
+
+**External service:** weather effects send the configured location to [Open-Meteo](https://open-meteo.com/). Turn them off under **Settings → Environment**.
+
+## Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| Some lamps do not light up the room | Update to 1.3.3 or later. The number of lights that shine at once depends on the device's GPU. |
+| Walls are missing | Export the model again with modifiers applied. |
+| Windows are opaque | Turn on **Textures**, or export the model without panes. |
+| Lights are in the wrong place after replacing the model | Export the model with the same origin, orientation and scale as before. |
+| The camera looks off after replacing the model | Use **Reset** under **Settings → Controls → Home View**. |
+| The card reports "App not found" | Turn on **Show in sidebar** for the app, or set `slug` in the card. |
+
+## Development
+
+Built with React, TypeScript, Babylon.js and Vite, plus a small Node server.
 
 ```bash
-git clone https://github.com/kdcius/3Dash_webapp.git
+git clone -b server-storage https://github.com/Sedrah87/3Dash_webapp.git
 cd 3Dash_webapp
 npm ci
-npm run build
+npm run dev            # development server
+npx tsc --noEmit       # type check
+npm run build:addon    # build the app into 3dash-addon/app
 ```
 
-Serve the `dist/` directory with any static file server (Nginx, Caddy, etc.). For development with hot reload, use `npm run dev` instead.
-
-## Configuration
-
-All configuration happens in the browser -- no config files to edit manually.
-
-| What | Where |
-|---|---|
-| Home Assistant URL, port, and token | Onboarding wizard or Settings |
-| Location (for sun tracking) | Onboarding wizard or Settings |
-| Theme, rendering, camera | Settings modal |
-| Lights, displays, shadow walls, tubes | Config editor |
-
-Configuration is persisted in `localStorage`. The 3D model is stored in `IndexedDB`.
-
-## Project structure
+The built files in `3dash-addon/app` are committed, so nothing is compiled on the Home Assistant machine. For a release, also raise `version` in `3dash-addon/config.yaml`.
 
 ```
-src/
-  babylon/       3D scene, model loading, lights, displays, tubes, sun, weather
-  components/    React UI (HUD, modals, side panel, cards, forms, guided tour)
-  pages/         Dashboard, config editor, onboarding
-  services/      HA WebSocket client, config/settings persistence, storage
-  contexts/      React contexts (demo mode, camera, theme)
-  types/         TypeScript type definitions
-  utils/         Color conversion helpers
-public/          Static assets (default 3D model, fonts, icons, PWA manifests)
-3dash-addon/     Home Assistant add-on (Dockerfile, nginx config, run script)
+src/            Web app: 3D scene, editor, onboarding, settings
+server/         Node server: storage and connection to Home Assistant
+3dash-addon/    Home Assistant app with the built files and its documentation
+card/           Dashboard card
+public/         Demo model, fonts, icons
 ```
+
+`npm run build` still creates the version that stores everything in the browser, as in the original project.
 
 ## License
 
-This project is provided as-is. See the repository for license details.
+[Apache-2.0](LICENSE). Based on [3Dash](https://github.com/kdcius/3Dash_webapp) by kdcius.

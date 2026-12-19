@@ -20,6 +20,8 @@ export interface LightMeshEntry {
   light?: PointLight;
   /** Additional sub-lights spread along a strip. Empty for non-strip lights. */
   stripLights: PointLight[];
+  /** Extra lights for parts that stand apart (e.g. two bedside lamps on one entity). */
+  partLights: PointLight[];
   shadowGen?: ShadowGenerator;
   /** Custom hitbox mesh for click detection. Invisible by default, shown when editing. */
   hitboxMesh?: Mesh;
@@ -112,6 +114,7 @@ export function createLightMesh(
   let pointLight: PointLight | undefined;
   let shadowGen: ShadowGenerator | undefined;
   const stripLights: PointLight[] = [];
+  const partLights: PointLight[] = [];
 
   if (withPointLight) {
     const singleShape = cfg.shape || 'sphere';
@@ -152,8 +155,16 @@ export function createLightMesh(
         shadowGen = createPointShadowGen(shadowLight, shadowCasters, shadowResolution);
       }
     } else {
-      // Single point light at entity position
-      pointLight = new PointLight(`pl_${id}`, pos, scene);
+      // Single point light at entity position; parts that stand apart get their own
+      const spots = hasParts ? separateParts(cfg.parts!) : [];
+      for (const spot of spots.slice(1)) {
+        const pl = new PointLight(`pl_${id}_part${partLights.length + 1}`, spot, scene);
+        pl.intensity = 0;
+        pl.setEnabled(false);
+        pl.range = singleRange ?? 7;
+        partLights.push(pl);
+      }
+      pointLight = new PointLight(`pl_${id}`, spots.length > 1 ? spots[0] : pos, scene);
       pointLight.intensity = 0;
       pointLight.setEnabled(false);
       pointLight.range = singleRange ?? 7;
@@ -213,7 +224,19 @@ export function createLightMesh(
     bulb.isPickable = false;
   }
 
-  return { bulb, extraBulbs, mat, light: pointLight, stripLights, shadowGen, hitboxMesh, hitboxMat };
+  return { bulb, extraBulbs, mat, light: pointLight, stripLights, partLights, shadowGen, hitboxMesh, hitboxMat };
+}
+
+/** Positions of parts at least PART_DISTANCE apart (max. MAX_PART_LIGHTS). */
+const PART_DISTANCE = 0.75;
+const MAX_PART_LIGHTS = 4;
+function separateParts(parts: LightPart[]): Vector3[] {
+  const spots: Vector3[] = [];
+  for (const p of parts) {
+    const v = new Vector3(p.position.x, p.position.y, p.position.z);
+    if (spots.length < MAX_PART_LIGHTS && spots.every((s) => Vector3.Distance(s, v) >= PART_DISTANCE)) spots.push(v);
+  }
+  return spots;
 }
 
 /** Create a shadow generator for a PointLight. */
@@ -313,6 +336,7 @@ export function removeLightMesh(meshMap: MeshMap, entityId: string): void {
     const sl = entry.stripLights[i];
     if (sl !== entry.light) sl.dispose();
   }
+  for (const pl of entry.partLights) pl.dispose();
   for (const eb of entry.extraBulbs) eb.dispose();
   entry.hitboxMesh?.dispose();
   entry.bulb.dispose();

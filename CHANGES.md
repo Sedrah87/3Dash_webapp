@@ -8,3 +8,5 @@
 - `card/3dash-card.js`: dashboard card.
 - Removed the original publishing workflows.
 - `Replace Model` in the system settings swaps only the model file.
+- Model materials accept more than four lights, so all lamps shine with `Textures` on. The limit follows the GPU.
+- Parts of one lamp that stand at least 0.75 m apart get their own light (at most four).

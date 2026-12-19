@@ -472,7 +472,7 @@ export default function Dashboard() {
       const col = hexToColor3(btn.color);
       const multiplier = cfg.brightness ?? 1;
       const { stripLights } = entry;
-      const allLights = stripLights.length > 0 ? stripLights : (entry.light ? [entry.light] : []);
+      const allLights = stripLights.length > 0 ? stripLights : (entry.light ? [entry.light, ...entry.partLights] : []);
 
       for (const pl of allLights) {
         pl.diffuse = col;
@@ -498,7 +498,7 @@ export default function Dashboard() {
       const attrs = state.attributes || {};
 
       // Collect all point lights for this entry (primary + strip sub-lights)
-      const allLights = stripLights.length > 0 ? stripLights : (entry.light ? [entry.light] : []);
+      const allLights = stripLights.length > 0 ? stripLights : (entry.light ? [entry.light, ...entry.partLights] : []);
       const isStrip = stripLights.length > 0;
 
       if (!isOn) {

@@ -242,7 +242,7 @@ export default function DebugPanel({
     setPlRange(v);
     forEachPointLight((e) => {
       // Only update non-strip (single) lights
-      if (e.stripLights.length === 0 && e.light) e.light.range = v;
+      if (e.stripLights.length === 0 && e.light) for (const l of [e.light, ...e.partLights]) l.range = v;
     });
   }, [forEachPointLight]);
 

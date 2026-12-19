@@ -1,3 +1,4 @@
+// Modified for 3Dash Shared, see CHANGES.md
 import { useState, useEffect, useCallback } from 'react';
 import ColorWheel, { hslToRgb } from './ColorWheel';
 import { kelvinToRGB, miredToKelvin } from '../utils/color';
@@ -54,7 +55,9 @@ export default function LightModal({
     setIsOn(state.state === 'on');
     const a = state.attributes;
     if (a.brightness !== undefined) setBrightness(a.brightness);
-    if (a.color_temp !== undefined) setColorTemp(a.color_temp);
+    // Home Assistant 2026.3+ only reports Kelvin; the slider works in mireds
+    if (a.color_temp_kelvin) setColorTemp(Math.round(1000000 / a.color_temp_kelvin));
+    else if (a.color_temp !== undefined) setColorTemp(a.color_temp);
     if (a.rgb_color) {
       // Derive hue from current RGB
       const [r, g, b] = a.rgb_color;

@@ -1,5 +1,4 @@
 {
-  "name": "3Dash Add-ons",
-  "url": "https://github.com/kdcius/3Dash_webapp",
-  "maintainer": "kdcius"
+  "name": "3Dash Shared",
+  "maintainer": "Fork of kdcius/3Dash_webapp"
 }

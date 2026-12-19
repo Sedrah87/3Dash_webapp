@@ -1,3 +1,4 @@
+// Modified for 3Dash Shared, see CHANGES.md
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -9,6 +10,7 @@ import {
 import { buildWsUrl, type HAConnectionStatus } from '../services/haWebSocket';
 import type { HASettings } from '../types';
 import { getConfig, resetConfig, updateConfig, exportBackup, importBackup } from '../services/configApi';
+import { SERVER_MODE } from '../services/serverApi';
 import { clearSettings, getSetting, getSettings, updateSettings } from '../services/settingsStore';
 import { useDemoMode } from '../contexts/DemoModeContext';
 import { useCameraControls, type CameraControlsFlags } from '../contexts/CameraControlsContext';
@@ -423,6 +425,7 @@ export default function SettingsModal({
                   </div>
                 </div>
 
+                {!SERVER_MODE && (
                 <div className="settings-section">
                   <div className="settings-section-label">Home Assistant</div>
                   <div className="settings-ha-fields">
@@ -469,6 +472,7 @@ export default function SettingsModal({
                     </button>
                   </div>
                 </div>
+                )}
               </div>
             )}
 
@@ -1034,7 +1038,7 @@ export default function SettingsModal({
                   <div className="settings-actions">
                     {confirmReset ? (
                       <>
-                        <span style={{ fontSize: 10, color: 'var(--red)', alignSelf: 'center' }}>Erase all config?</span>
+                        <span style={{ fontSize: 10, color: 'var(--red)', alignSelf: 'center' }}>{SERVER_MODE ? 'Erase config and model for all devices?' : 'Erase all config?'}</span>
                         <button
                           className="settings-action-btn"
                           style={{ borderColor: 'var(--red)', color: 'var(--red)' }}

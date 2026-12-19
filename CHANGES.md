@@ -1,0 +1,9 @@
+# Changes against kdcius/3Dash_webapp 1.2.9
+
+- `server/`: small Node server that stores config and model in `/data`, serves the app and proxies the Home Assistant WebSocket with the Supervisor token. Only the message types the dashboard uses are passed on.
+- `src/services/serverApi.ts`: shared storage client. Model, lights, displays, walls, tubes, side panel and location are shared; theme, camera, home view and render quality stay per device.
+- Add-on uses ingress instead of port 8099; prebuilt files are committed, nothing is compiled on the Home Assistant machine.
+- Redirects after onboarding are relative; no offline cache in the add-on build.
+- Light color temperature uses `color_temp_kelvin` (`color_temp` was removed in Home Assistant 2026.3).
+- `card/3dash-card.js`: dashboard card.
+- Removed the original publishing workflows.

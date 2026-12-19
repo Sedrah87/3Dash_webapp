@@ -1,3 +1,4 @@
+// Modified for 3Dash Shared, see CHANGES.md
 import { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sun, Moon, Github } from 'lucide-react';
@@ -5,6 +6,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useDemoMode } from '../../contexts/DemoModeContext';
 import { useSimulationMode } from '../../contexts/SimulationModeContext';
 import { getConfig, updateConfig, importBackup, getModelBlob } from '../../services/configApi';
+import { SERVER_MODE, storageKey } from '../../services/serverApi';
 import { getSettings, getSetting } from '../../services/settingsStore';
 import WelcomeStep from './steps/WelcomeStep';
 import ImportReportStep from './steps/ImportReportStep';
@@ -61,6 +63,12 @@ function countCustomSettings(): number {
   return count;
 }
 
+/** Full reload into the dashboard; relative, because under ingress `/` is Home Assistant itself. */
+function openDashboard() {
+  window.location.hash = '#/';
+  window.location.reload();
+}
+
 export default function Onboarding() {
   const { theme, resolved, setTheme } = useTheme();
   const { setDemoMode } = useDemoMode();
@@ -80,7 +88,7 @@ export default function Onboarding() {
 
   const handleConnect = useCallback(() => {
     setDemoMode(false);
-    goTo(2); // HA setup
+    goTo(SERVER_MODE ? 3 : 2); // HA setup (the add-on server is already connected)
   }, [goTo, setDemoMode]);
 
   const handleSimulation = useCallback(() => {
@@ -88,11 +96,11 @@ export default function Onboarding() {
     navigate('/');
   }, [setSimulationMode, navigate]);
 
-  const handleHAComplete = useCallback(() => {
+  const handleHAComplete = useCallback(async () => {
     if (isImportMode) {
       // Import already loaded config + model, just finish
-      updateConfig({ onboarding: { completed: true } });
-      window.location.href = '/';
+      await updateConfig({ onboarding: { completed: true } });
+      openDashboard();
       return;
     }
     goTo(3); // Model upload
@@ -145,7 +153,7 @@ export default function Onboarding() {
         hasSettings: result.hasSettings,
         haStatus,
         haError,
-        haUrl: ha.url || undefined,
+        haUrl: SERVER_MODE ? undefined : ha.url || undefined,
         haPort: ha.url ? ha.port : undefined,
         lightsCount: config.lights?.length ?? 0,
         displaysCount: config.displays?.length ?? 0,
@@ -160,11 +168,11 @@ export default function Onboarding() {
     }
   }, [goTo]);
 
-  const handleImportReportContinue = useCallback(() => {
+  const handleImportReportContinue = useCallback(async () => {
     if (importReport?.haStatus === 'success') {
       // HA works — go straight to dashboard
-      updateConfig({ onboarding: { completed: true } });
-      window.location.href = '/';
+      await updateConfig({ onboarding: { completed: true } });
+      openDashboard();
     } else {
       // HA failed or missing — go to HA setup
       goTo(2);
@@ -177,9 +185,9 @@ export default function Onboarding() {
     } catch {
       // Continue anyway — worst case user sees onboarding again
     }
-    localStorage.setItem('showTour', 'true');
+    localStorage.setItem(storageKey('showTour'), 'true');
     // Full reload so AppRoutes re-fetches config with onboarding.completed = true
-    window.location.href = '/';
+    openDashboard();
   }, []);
 
   const slideClass = (index: number) => {
@@ -200,7 +208,7 @@ export default function Onboarding() {
     ? importReport?.haStatus === 'success'
       ? [0, 1]           // report then dashboard
       : [0, 1, 2]        // report then HA then dashboard
-    : [0, 2, 3, 4, 5];   // full path
+    : SERVER_MODE ? [0, 3, 4, 5] : [0, 2, 3, 4, 5];   // full path
 
   const dotIndex = pathSteps.indexOf(currentStep);
   const dotCount = pathSteps.length;

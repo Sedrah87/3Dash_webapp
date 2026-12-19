@@ -1,3 +1,4 @@
+// Modified for 3Dash Shared, see CHANGES.md
 export interface LightSize {
   diameter?: number;
   width?: number;
@@ -182,6 +183,7 @@ export interface FullConfig {
 export interface HAStateAttributes {
   brightness?: number;
   color_temp?: number;
+  color_temp_kelvin?: number;
   rgb_color?: [number, number, number];
   white_value?: number;
   /** Fan speed as a percentage, 0-100. Present on entities in the `fan` domain. */

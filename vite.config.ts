@@ -1,3 +1,4 @@
+// Modified for 3Dash Shared, see CHANGES.md
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -10,6 +11,8 @@ export default defineConfig(({ mode }) => {
   plugins: [
     react(),
     VitePWA({
+      // Behind ingress an offline cache would only keep old versions alive
+      disable: mode === 'addon',
       registerType: 'autoUpdate',
       // Use the existing manifest.json in public/
       manifest: false,

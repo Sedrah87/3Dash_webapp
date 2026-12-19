@@ -1,3 +1,4 @@
+// Modified for 3Dash Shared, see CHANGES.md
 import { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Animation, Camera, Color3, Color4, CubicEase, EasingFunction, ShadowGenerator, Tools, Vector3, type AbstractMesh, type Mesh, type Observer, type Scene } from '@babylonjs/core';
@@ -20,6 +21,7 @@ import {
   type DisplayMeshMap,
 } from '../../babylon/DisplayMeshFactory';
 import { getConfig, updateConfig, getModelBlob } from '../../services/configApi';
+import { storageKey } from '../../services/serverApi';
 import { getEntityCache, setEntityCache } from '../../services/entityCache';
 import type { HAEntityOption } from '../../components/EntityPicker';
 import { getSetting, updateSettings, type HomeViewPose } from '../../services/settingsStore';
@@ -129,11 +131,11 @@ export default function Dashboard() {
   );
   const [sidePanelConfig, setSidePanelConfig] = useState<import('../../types').SidePanelConfig | undefined>(undefined);
   const [showTour, setShowTour] = useState(
-    () => localStorage.getItem('showTour') === 'true',
+    () => localStorage.getItem(storageKey('showTour')) === 'true',
   );
 
   useEffect(() => {
-    if (showTour) localStorage.removeItem('showTour');
+    if (showTour) localStorage.removeItem(storageKey('showTour'));
   }, [showTour]);
   const modelMeshesRef = useRef<AbstractMesh[]>([]);
   const shadowCastersRef = useRef<AbstractMesh[]>([]);
@@ -542,8 +544,8 @@ export default function Dashboard() {
         if (attrs.rgb_color) {
           const [r, g, b] = attrs.rgb_color;
           col = new Color3(r / 255, g / 255, b / 255);
-        } else if (attrs.color_temp) {
-          const rgb = kelvinToRGB(miredToKelvin(attrs.color_temp));
+        } else if (attrs.color_temp_kelvin || attrs.color_temp) {
+          const rgb = kelvinToRGB(attrs.color_temp_kelvin ?? miredToKelvin(attrs.color_temp!));
           col = new Color3(rgb.r, rgb.g, rgb.b);
         } else if (cfg?.warmth) {
           const rgb = kelvinToRGB(cfg.warmth);
@@ -701,7 +703,15 @@ export default function Dashboard() {
           return;
         }
       } else {
-        modelBlob = await getModelBlob();
+        try {
+          modelBlob = await getModelBlob();
+        } catch (e) {
+          // Unreachable is not the same as missing: don't send the user to onboarding
+          console.error('[Model] Failed to load:', e);
+          setModelStatus('failed');
+          setModelStatusColor('var(--red)');
+          return;
+        }
       }
       if (!modelBlob) {
         navigate('/onboarding');
@@ -1266,7 +1276,7 @@ export default function Dashboard() {
   const handleColorTemp = useCallback((entityId: string, colorTemp: number) => {
     const ha = haRef.current;
     if (!ha?.isConnected) return;
-    ha.callService('light', 'turn_on', entityId, { color_temp: colorTemp });
+    ha.callService('light', 'turn_on', entityId, { color_temp_kelvin: miredToKelvin(colorTemp) });
   }, []);
 
   const handleColor = useCallback(

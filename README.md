@@ -1,3 +1,13 @@
+# 3Dash Shared
+
+Fork of [kdcius/3Dash_webapp](https://github.com/kdcius/3Dash_webapp) (Apache-2.0) with **one setup for all devices**: the Home Assistant app stores the 3D model and config itself and opens through Home Assistant (ingress), so there is no port, no access token and no extra HTTPS setup. See [CHANGES.md](CHANGES.md) and [the app's documentation](3dash-addon/DOCS.md).
+
+Build the app's files with `npm ci && npm run build:addon`, and commit `3dash-addon/app`.
+
+The original README follows; its add-on installation and storage notes do not apply to this fork.
+
+---
+
 # 3Dash
 
 A 3D floorplan dashboard for [Home Assistant](https://www.home-assistant.io/). Load your own 3D model, map it to your smart home entities, and control everything from an interactive view in your browser.

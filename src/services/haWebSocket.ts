@@ -1,3 +1,5 @@
+// Modified for 3Dash Shared, see CHANGES.md
+import { SERVER_MODE, serverWsUrl } from './serverApi';
 import type { HAState } from '../types';
 
 export type HAConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error' | 'auth_error';
@@ -40,6 +42,7 @@ export interface HAConnectOptions {
  * when the page is served over HTTPS (browsers block ws:// from HTTPS pages).
  */
 export function buildWsUrl(url: string, port: number): string {
+  if (SERVER_MODE) return serverWsUrl();
   let input = url.trim();
 
   let protocol: 'ws' | 'wss' | null = null;

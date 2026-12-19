@@ -1,3 +1,6 @@
+// Modified for 3Dash Shared, see CHANGES.md
+import { SERVER_MODE, deleteServerModel, getServerModel, saveServerModel } from './serverApi';
+
 /**
  * IndexedDB helper for storing large assets (GLB model).
  * DB: "appart3d", object store: "assets", key: "model"
@@ -23,6 +26,7 @@ function openDB(): Promise<IDBDatabase> {
 }
 
 export async function saveModel(blob: Blob): Promise<void> {
+  if (SERVER_MODE) return saveServerModel(blob);
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
@@ -33,6 +37,7 @@ export async function saveModel(blob: Blob): Promise<void> {
 }
 
 export async function getModel(): Promise<Blob | null> {
+  if (SERVER_MODE) return getServerModel();
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readonly');
@@ -43,6 +48,7 @@ export async function getModel(): Promise<Blob | null> {
 }
 
 export async function deleteModel(): Promise<void> {
+  if (SERVER_MODE) return deleteServerModel();
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');

@@ -1,5 +1,7 @@
+// Modified for 3Dash Shared, see CHANGES.md
 import type { HASettings } from '../types';
 import type { CameraControlsFlags } from '../contexts/CameraControlsContext';
+import { SERVER_MODE, storageKey } from './serverApi';
 import { isSimulationActive } from '../contexts/SimulationModeContext';
 
 type ThemeMode = 'dark' | 'light' | 'auto' | 'system';
@@ -77,7 +79,10 @@ export interface AppSettings {
 
 export type SettingsSection = keyof AppSettings;
 
-const STORAGE_KEY = 'settings';
+const STORAGE_KEY = storageKey('settings');
+
+/** The add-on server connects to Home Assistant itself; these only mark the connection as set up. */
+const SERVER_HA_SETTINGS: HASettings = { url: 'server', port: 0, token: 'server' };
 
 const DEFAULT_SETTINGS: AppSettings = {
   connection: {
@@ -229,8 +234,9 @@ function migrateFlatToSectioned(flat: Record<string, unknown>): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(sectioned));
 }
 
-// Run migration on module load
-migrate();
+// Run migration on module load. Never in server mode: the old key names (`theme`, …)
+// could belong to Home Assistant, whose origin the app shares there.
+if (!SERVER_MODE) migrate();
 
 /**
  * In-memory settings override used by simulation mode.
@@ -245,6 +251,12 @@ export function setSimulationSettingsOverride(s: AppSettings | null): void {
 
 /** Read all settings from localStorage (or from the simulation override). */
 export function getSettings(): AppSettings {
+  const settings = readSettings();
+  if (SERVER_MODE) settings.connection.haSettings = { ...SERVER_HA_SETTINGS };
+  return settings;
+}
+
+function readSettings(): AppSettings {
   if (simulationSettingsOverride) return structuredClone(simulationSettingsOverride);
 
   const raw = localStorage.getItem(STORAGE_KEY);

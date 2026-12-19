@@ -1,53 +1,27 @@
-# 3Dash -- Documentation
+# 3Dash Shared
 
-## Getting started
+3D floorplan dashboard for Home Assistant, with one setup shared by all devices. Fork of kdcius/3Dash_webapp.
 
-Once the add-on is installed and running, open 3Dash in your browser at:
+## Setup
 
+1. Start the app and turn on **Show in sidebar**.
+2. Open **3Dash** in the sidebar. Choose **Import Backup** to take over an existing 3Dash setup, or **Connect to Home Assistant** to upload a model. No URL or token is needed.
+3. Other devices show the same setup right away.
+
+## Dashboard card
+
+Copy `card/3dash-card.js` to `config/www/3dash-card.js`, add `/local/3dash-card.js` as a JavaScript module resource, then use:
+
+```yaml
+type: custom:threedash-card
 ```
-http://<your-ha-ip>:8099
-```
 
-Replace `<your-ha-ip>` with the IP address of your Home Assistant machine (e.g. `http://192.168.1.100:8099`).
+Options: `slug` (the app's full slug, only needed without the sidebar entry) and `height` (default: full height).
 
-The onboarding wizard will guide you through the initial setup:
+## Good to know
 
-1. Enter your Home Assistant URL and port (default: `8123`). A plain IP address (e.g. `192.168.1.100`) works when HA is served over HTTP. **If your Home Assistant uses SSL** (Let's Encrypt, Nabu Casa, reverse proxy), enter the full HTTPS URL instead (e.g. `https://your-domain.duckdns.org`) — an IP address will not work because the SSL certificate only matches the domain name.
-2. Provide a **long-lived access token** (create one in your HA profile under **Security > Long-lived access tokens**).
-3. Set your location (latitude/longitude) for accurate sun positioning.
-4. Upload a `.glb` 3D model of your home.
-
-The default port is `8099`. You can change it in **Settings > Add-ons > 3Dash > Configuration**.
-
-## Configuration
-
-All configuration happens in the browser -- no files to edit manually.
-
-| What | Where |
-|---|---|
-| Home Assistant connection | Onboarding wizard or Settings |
-| Location (for sun tracking) | Onboarding wizard or Settings |
-| Theme, rendering, camera | Settings modal |
-| Lights, displays, shadow walls, tubes | Config editor |
-
-## SSL / HTTPS
-
-The WebSocket protocol is chosen from the URL you enter: `https://...` connects with `wss://`, a bare IP or `http://...` connects with `ws://`. When the 3Dash page itself is served over HTTPS, `wss://` is always used (browsers block insecure WebSockets from HTTPS pages).
-
-If your Home Assistant has SSL enabled (Let's Encrypt certificate in `configuration.yaml`, Nabu Casa, or a reverse proxy), port `8123` only accepts encrypted connections — a plain IP address will fail with "Connection failed". Enter the full `https://` URL matching your certificate's domain instead. If you use a self-signed certificate, your browser must trust it for the connection to work.
-
-## Troubleshooting
-
-**"Failed" / "Connection failed" when testing the HA connection:**
-
-- If HA uses SSL, use `https://your-domain` as the URL, not the IP address (the certificate only matches the domain).
-- If HA is plain HTTP, use its LAN IP (e.g. `192.168.1.100`) with port `8123` — not `localhost`, which points at the device running the browser.
-- Verify the token by generating a fresh long-lived access token in **Profile > Security**.
-
-## Backup and restore
-
-You can export your full configuration (lights, displays, settings, and 3D model) as a ZIP file from the settings panel. Use this to back up your setup or transfer it to another instance.
-
-## Support
-
-For issues and feature requests, visit the [GitHub repository](https://github.com/kdcius/3Dash_webapp).
+- Shared: model, lights, displays, walls, tubes, side panel, location. Per device: theme, camera, home view, render quality.
+- Open dashboards pick up changes from other devices within about 30 seconds.
+- If two devices edit the same section at once, the last change wins.
+- Every Home Assistant user who can open the app can edit the setup and control devices with the app's rights.
+- The data is part of the app's Home Assistant backup.

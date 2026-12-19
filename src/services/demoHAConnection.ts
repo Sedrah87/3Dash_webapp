@@ -1,3 +1,4 @@
+// Modified for 3Dash Shared, see CHANGES.md
 import type { HAState, LightConfig, LightType } from '../types';
 import type { HACallbacks } from './haWebSocket';
 import { isSimulationActive } from '../contexts/SimulationModeContext';
@@ -197,7 +198,7 @@ export class DemoHAConnection {
       if (data?.brightness !== undefined) attrs.brightness = data.brightness as number;
       if (!attrs.brightness) attrs.brightness = 255;
       if (data?.rgb_color !== undefined) attrs.rgb_color = data.rgb_color as [number, number, number];
-      if (data?.color_temp !== undefined) attrs.color_temp = data.color_temp as number;
+      if (data?.color_temp_kelvin !== undefined) attrs.color_temp_kelvin = data.color_temp_kelvin as number;
       if (data?.white_value !== undefined) attrs.white_value = data.white_value as number;
       this.updateState(entityId, 'on', attrs);
       return;

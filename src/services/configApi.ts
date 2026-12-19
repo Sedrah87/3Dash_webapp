@@ -1,7 +1,11 @@
+// Modified for 3Dash Shared, see CHANGES.md
 import JSZip from 'jszip';
 import type { AppConfig, DisplayConfig, LightConfig, LightGroup, ShadowWallConfig, SidePanelConfig, TubeConfig } from '../types';
 import { saveModel as dbSaveModel, getModel as dbGetModel, deleteModel as dbDeleteModel } from './storageApi';
 import { getSettings, setAllSettings, type AppSettings } from './settingsStore';
+import {
+  SERVER_MODE, deleteServerConfig, getServerConfig, patchServerConfig, replaceServerConfig,
+} from './serverApi';
 import { isSimulationActive } from '../contexts/SimulationModeContext';
 
 const CONFIG_KEY = 'config';
@@ -14,6 +18,7 @@ const DEFAULT_CONFIG: AppConfig = {
 
 /** Returns true if a config has been saved to localStorage. */
 export function hasConfig(): boolean {
+  if (SERVER_MODE) return getServerConfig() !== null;
   return localStorage.getItem(CONFIG_KEY) !== null;
 }
 
@@ -31,6 +36,8 @@ export function setSimulationConfigOverride(c: AppConfig | null): void {
 export function getConfig(): AppConfig {
   if (simulationConfigOverride) return structuredClone(simulationConfigOverride);
 
+  if (SERVER_MODE) return getServerConfig() ?? { ...DEFAULT_CONFIG };
+
   const raw = localStorage.getItem(CONFIG_KEY);
   if (!raw) return { ...DEFAULT_CONFIG };
   try {
@@ -40,7 +47,7 @@ export function getConfig(): AppConfig {
   }
 }
 
-/** Merge partial updates into the stored config and persist. */
+/** Merge partial updates into the stored config and persist. In server mode the promise settles once saved. */
 export function updateConfig(data: {
   lights?: LightConfig[];
   lightGroups?: LightGroup[];
@@ -50,7 +57,7 @@ export function updateConfig(data: {
   sidePanel?: SidePanelConfig;
   tubes?: TubeConfig[];
   onboarding?: { completed: boolean };
-}): void {
+}): void | Promise<void> {
   if (isSimulationActive()) {
     // Update in-memory override so the UI reacts, but never persist
     if (simulationConfigOverride) {
@@ -59,23 +66,25 @@ export function updateConfig(data: {
     return;
   }
   const current = getConfig();
+  if (SERVER_MODE) return patchServerConfig(current, data);
   const merged = { ...current, ...data };
   localStorage.setItem(CONFIG_KEY, JSON.stringify(merged));
 }
 
-/** Store a GLB model file in IndexedDB. */
+/** Store a GLB model file (IndexedDB, or the server in server mode). */
 export async function uploadModel(file: File): Promise<void> {
   await dbSaveModel(file);
 }
 
-/** Get the GLB model blob from IndexedDB. */
+/** Get the GLB model blob. */
 export async function getModelBlob(): Promise<Blob | null> {
   return dbGetModel();
 }
 
-/** Remove config from localStorage and model from IndexedDB. */
+/** Remove config and model (in server mode for every device). */
 export async function resetConfig(): Promise<void> {
-  localStorage.removeItem(CONFIG_KEY);
+  if (SERVER_MODE) await deleteServerConfig();
+  else localStorage.removeItem(CONFIG_KEY);
   await dbDeleteModel();
 }
 
@@ -89,6 +98,7 @@ export async function exportBackup(): Promise<void> {
 
   // Settings (includes HA settings, theme, camera controls, etc.)
   const settings = getSettings();
+  if (SERVER_MODE) settings.connection.haSettings = { url: '', port: 8123, token: '' };
   zip.file('settings.json', JSON.stringify(settings, null, 2));
 
   // Model from IndexedDB
@@ -116,7 +126,14 @@ export async function importBackup(file: File): Promise<{ ok: boolean; hasModel:
   const configJson = await configFile.async('string');
   const importedConfig = JSON.parse(configJson) as AppConfig;
 
-  localStorage.setItem(CONFIG_KEY, JSON.stringify(importedConfig));
+  if (SERVER_MODE) {
+    // Model first: a config without its model would send every device to onboarding
+    const model = zip.file('apartment.glb');
+    if (model) await dbSaveModel(await model.async('blob'));
+    await replaceServerConfig(importedConfig);
+  } else {
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(importedConfig));
+  }
 
   // Settings (if present in backup)
   let hasSettings = false;
@@ -136,6 +153,8 @@ export async function importBackup(file: File): Promise<{ ok: boolean; hasModel:
         },
       };
     }
+    // The server holds the connection; never keep a token from the backup
+    if (SERVER_MODE) importedSettings.connection = { mode: 'live', haSettings: { url: '', port: 8123, token: '' } };
     setAllSettings(importedSettings);
   }
 
@@ -143,8 +162,7 @@ export async function importBackup(file: File): Promise<{ ok: boolean; hasModel:
   const modelFile = zip.file('apartment.glb');
   let hasModel = false;
   if (modelFile) {
-    const modelBlob = await modelFile.async('blob');
-    await dbSaveModel(modelBlob);
+    if (!SERVER_MODE) await dbSaveModel(await modelFile.async('blob'));
     hasModel = true;
   }
 

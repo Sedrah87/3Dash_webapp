@@ -617,12 +617,9 @@ export default function Dashboard() {
         pl.diffuse = col;
       }
 
-      mat.emissiveColor = new Color3(
-        col.r * haBrightness,
-        col.g * haBrightness,
-        col.b * haBrightness,
-      );
-      setLampShadeGlow(modelMeshesRef.current, entityId, mat.emissiveColor);
+      // A dimmed bulb is still brighter than the surfaces it lights, so it never gets dark
+      mat.emissiveColor = col.scale(0.6 + 0.4 * haBrightness);
+      setLampShadeGlow(modelMeshesRef.current, entityId, col.scale(0.35 + 0.65 * haBrightness));
 
       updateLightsOnCount();
     },

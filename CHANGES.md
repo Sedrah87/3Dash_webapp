@@ -15,3 +15,4 @@
 - Card option `background` for the compact view: `transparent`, `grass`, `card` or any CSS background.
 - Setting the model orientation shows a compass in the model. The environment settings move to the side so the model stays visible, the dial turns with the view, and changing the coordinates no longer resets the orientation.
 - Lamp shades: model meshes named `Lampenschirm…` or `Lampshade…` cast no lamp or sun shadows and glow in the color of the lamp placed inside them. A tap on the shade switches the lamp.
+- Dimmed lamps stay visibly lit instead of turning into a dark ball surrounded by light.

@@ -1767,6 +1767,12 @@ export default function Dashboard() {
           }}
         />
 
+        {!gridEditMode && !homeViewSetting && (
+          <button className="mobile-settings-btn" aria-label="Settings" onClick={() => setSettingsOpen(true)}>
+            &#9881;&#xFE0E;
+          </button>
+        )}
+
         <HUD
           latitude={configRef.current?.location.latitude ?? 43.6077}
           longitude={configRef.current?.location.longitude ?? 3.8766}

@@ -10,6 +10,29 @@
   -webkit-backdrop-filter: var(--backdrop-blur);
 }
 
+/* Environment page: the model stays visible next to the settings */
+.settings-backdrop.see-through {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  justify-content: flex-start; /* over the side panel */
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 700px) {
+  .settings-backdrop.see-through {
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .settings-backdrop.see-through .settings-modal {
+    width: 100%;
+    max-height: 50vh;
+    box-sizing: border-box;
+  }
+}
+
 .settings-modal {
   background: var(--surface-alpha);
   background-image: var(--panel-dots);

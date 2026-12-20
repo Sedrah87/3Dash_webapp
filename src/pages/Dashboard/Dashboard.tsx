@@ -36,6 +36,7 @@ import { miredToKelvin, kelvinToRGB } from '../../utils/color';
 import { updateSunPosition, minutesToLabel, keepPlanReadable } from '../../babylon/SunController';
 import { createWeatherEffects, type WeatherEffectsContext } from '../../babylon/WeatherEffects';
 import { fetchWeather, type WeatherData } from '../../services/weatherApi';
+import { createCompass, type Compass } from '../../babylon/Compass';
 import { showGroundGrid, hideGroundGrid, syncGridColors, disposeGroundGrid, createModelShadow } from '../../babylon/GroundGrid';
 import { createTubeMeshes, updateTubeValue, disposeAllTubes, setTubeTheme, type TubeMap } from '../../babylon/TubeMeshFactory';
 import SceneMarkers from '../../components/SceneMarkers';
@@ -112,6 +113,8 @@ export default function Dashboard() {
 
   const [defaultTarget, setDefaultTarget] = useState<{ x: number; y: number; z: number } | null>(null);
   const modelSizeRef = useRef<{ x: number; y: number; z: number } | null>(null);
+  const compassSpotRef = useRef<{ x: number; y: number; z: number } | null>(null);
+  const compassRef = useRef<Compass | null>(null);
   const modelDiagonalRef = useRef(1);
   const [debugOpen, setDebugOpen] = useState(false);
   const [homeViewSetting, setHomeViewSetting] = useState(false);
@@ -381,6 +384,29 @@ export default function Dashboard() {
     }
   }, []);
 
+  // Compass in the model while its orientation is being set
+  const [orienting, setOrienting] = useState(false);
+  useEffect(() => {
+    const ctx = sceneCtxRef.current;
+    const spot = compassSpotRef.current;
+    const size = modelSizeRef.current;
+    if (!orienting || !sceneReady || !ctx || !spot || !size) return;
+    const compass = createCompass(ctx.scene, spot, Math.max(size.x, size.z) * 0.6, ctx.glowLayer);
+    compass.setNorth(northOffsetRef.current);
+    compassRef.current = compass;
+    return () => {
+      compass.dispose();
+      compassRef.current = null;
+    };
+  }, [orienting, sceneReady]);
+  useEffect(() => { compassRef.current?.setNorth(northOffset); }, [northOffset]);
+
+  /** Direction that points up on the screen, in degrees clockwise from the model's +Z axis. */
+  const getViewAngle = useCallback(() => {
+    const alpha = sceneCtxRef.current?.camera.alpha;
+    return alpha === undefined ? 0 : (Math.atan2(-Math.cos(alpha), -Math.sin(alpha)) * 180) / Math.PI;
+  }, []);
+
   const northSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleNorthOffsetChange = useCallback((degrees: number) => {
@@ -397,7 +423,8 @@ export default function Dashboard() {
     // Debounced save to config
     if (northSaveTimerRef.current) clearTimeout(northSaveTimerRef.current);
     northSaveTimerRef.current = setTimeout(() => {
-      const loc = configRef.current?.location;
+      // Not from configRef: the coordinates may have been changed in the settings
+      const loc = getConfig().location;
       if (loc) {
         const updatedLocation = { ...loc, northOffset: degrees };
         if (configRef.current) configRef.current.location = updatedLocation;
@@ -754,6 +781,7 @@ export default function Dashboard() {
 
         modelSizeRef.current = { x: result.size.x, y: result.size.y, z: result.size.z };
         modelDiagonalRef.current = result.diagonal;
+        compassSpotRef.current = { x: result.center.x, y: result.center.y + result.size.y / 2 + 0.05, z: result.center.z };
 
         const savedPose = getSetting('controls').homeView;
         if (savedPose) {
@@ -1805,6 +1833,8 @@ export default function Dashboard() {
           onLiveClick={handleLiveClick}
           northOffset={northOffset}
           onNorthOffsetChange={handleNorthOffsetChange}
+          getViewAngle={getViewAngle}
+          onOrientingChange={setOrienting}
           edgeWidth={edgeWidth}
           onEdgeWidthChange={handleEdgeWidthChange}
           edgeMode={edgeMode}

@@ -97,6 +97,8 @@ The same entity can be placed more than once, for example one vacuum button per 
 - **Exporting from Blender:** turn on **Apply Modifiers**, otherwise walls made by modifiers are missing. Limit the export to visible and renderable objects to leave out helper objects.
 - **Replacing it:** **Settings → System → Replace Model** swaps only the file, for all devices. Lights and settings stay. Keep the same origin, orientation and scale, because everything is placed by coordinates.
 
+**Settings → Environment → Model Orientation** tells the app where north is, so the sun shines in from the right side. While the page is open, a compass lies on the model: drag the dial until its red needle points to real north.
+
 **Settings → Render → Textures** chooses the look. *On* uses the model's materials, including transparent glass. *Off* (the default) draws everything in one opaque color, so window panes are no longer see-through.
 
 ## What is shared

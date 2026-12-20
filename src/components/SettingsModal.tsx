@@ -39,6 +39,9 @@ interface Props {
   /* North offset */
   northOffset: number;
   onNorthOffsetChange: (degrees: number) => void;
+  /** Direction that points up on the screen, so the dial matches the model on screen. */
+  getViewAngle: () => number;
+  onOrientingChange: (active: boolean) => void;
 
   /* Edge scrubber */
   edgeWidth: number;
@@ -114,6 +117,8 @@ export default function SettingsModal({
   onLiveClick,
   northOffset,
   onNorthOffsetChange,
+  getViewAngle,
+  onOrientingChange,
   edgeWidth,
   onEdgeWidthChange,
   edgeMode,
@@ -279,6 +284,11 @@ export default function SettingsModal({
     };
   }, [haUrl, haPort, haToken, onHASettingsSave]);
 
+  // The environment page changes the model itself: keep it in sight
+  const orienting = open && section === 'environment';
+  useEffect(() => { onOrientingChange(orienting); }, [orienting, onOrientingChange]);
+  const viewAngle = orienting ? getViewAngle() : 0;
+
   const compassRef = useRef<SVGSVGElement>(null);
   const draggingRef = useRef(false);
 
@@ -291,9 +301,9 @@ export default function SettingsModal({
     const dx = e.clientX - cx;
     const dy = e.clientY - cy;
     let deg = Math.atan2(dx, -dy) * (180 / Math.PI);
-    if (deg < 0) deg += 360;
-    return Math.round(deg);
-  }, [northOffset]);
+    deg += getViewAngle();
+    return ((Math.round(deg) % 360) + 360) % 360;
+  }, [northOffset, getViewAngle]);
 
   const handleCompassPointerDown = useCallback((e: React.PointerEvent) => {
     draggingRef.current = true;
@@ -339,7 +349,7 @@ export default function SettingsModal({
   const sectionTitle = SECTIONS.find(s => s.key === section)?.label ?? 'Settings';
 
   return (
-    <div className="settings-backdrop" onClick={handleBackdropClick}>
+    <div className={`settings-backdrop${orienting ? ' see-through' : ''}`} onClick={handleBackdropClick}>
       <div className="settings-modal">
         {/* Header */}
         <div className="settings-header">
@@ -803,7 +813,7 @@ export default function SettingsModal({
                           setLatitude(e.target.value);
                           const val = parseFloat(e.target.value);
                           if (!isNaN(val) && val >= -90 && val <= 90) {
-                            updateConfig({ location: { latitude: val, longitude: parseFloat(longitude) || 0 } });
+                            updateConfig({ location: { latitude: val, longitude: parseFloat(longitude) || 0, northOffset } });
                           }
                         }}
                       />
@@ -819,7 +829,7 @@ export default function SettingsModal({
                           setLongitude(e.target.value);
                           const val = parseFloat(e.target.value);
                           if (!isNaN(val) && val >= -180 && val <= 180) {
-                            updateConfig({ location: { latitude: parseFloat(latitude) || 0, longitude: val } });
+                            updateConfig({ location: { latitude: parseFloat(latitude) || 0, longitude: val, northOffset } });
                           }
                         }}
                       />
@@ -863,13 +873,22 @@ export default function SettingsModal({
                       style={{ touchAction: 'none' }}
                     >
                       <circle cx="50" cy="50" r="46" className="compass-ring" />
-                      <text x="50" y="12" className="compass-label compass-n">N</text>
-                      <text x="50" y="95" className="compass-label">S</text>
-                      <text x="7" y="54" className="compass-label">W</text>
-                      <text x="93" y="54" className="compass-label">E</text>
-                      <g transform={`rotate(${northOffset}, 50, 50)`}>
-                        <line x1="50" y1="50" x2="50" y2="14" className="compass-needle" />
-                        <polygon points="50,14 46,24 54,24" className="compass-arrow" />
+                      {['N', 'E', 'S', 'W'].map((letter, i) => {
+                        const angle = ((northOffset - viewAngle + i * 90) * Math.PI) / 180;
+                        return (
+                          <text
+                            key={letter}
+                            x={50 + 39 * Math.sin(angle)}
+                            y={50 - 39 * Math.cos(angle)}
+                            className={`compass-label${i === 0 ? ' compass-n' : ''}`}
+                          >
+                            {letter}
+                          </text>
+                        );
+                      })}
+                      <g transform={`rotate(${northOffset - viewAngle}, 50, 50)`}>
+                        <line x1="50" y1="50" x2="50" y2="22" className="compass-needle" />
+                        <polygon points="50,20 46,30 54,30" className="compass-arrow" />
                         <circle cx="50" cy="50" r="3" className="compass-center" />
                       </g>
                     </svg>

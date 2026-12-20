@@ -11,6 +11,7 @@ import {
   type ISceneLoaderProgressEvent,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
+import { isLampShade, refreshLampShades } from './LampShades';
 
 
 export interface ModelLoadResult {
@@ -134,7 +135,7 @@ export async function loadModel(
     sketchSpecular: options?.sketchSpecular ?? 0.1,
   });
 
-  const shadowCasters: AbstractMesh[] = [...solidMeshes];
+  const shadowCasters: AbstractMesh[] = solidMeshes.filter((m) => !isLampShade(m));
 
   const size = max.subtract(min);
   return { meshes: result.meshes, shadowCasters, center, diagonal, size };
@@ -235,6 +236,7 @@ export function setTexturesEnabled(
       mesh.edgesColor = new Color4(0, 0, 0, 1);
     }
   }
+  refreshLampShades(meshes);
 }
 
 /**

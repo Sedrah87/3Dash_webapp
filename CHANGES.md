@@ -14,3 +14,4 @@
 - Devices: any Home Assistant entity (vacuum, switch, sensor and more) can be placed in the editor and shows as a button or value in the full and the compact view. A vacuum can clean one room per button. The proxy passes `config/area_registry/list` for the room picker.
 - Card option `background` for the compact view: `transparent`, `grass`, `card` or any CSS background.
 - Setting the model orientation shows a compass in the model. The environment settings move to the side so the model stays visible, the dial turns with the view, and changing the coordinates no longer resets the orientation.
+- Lamp shades: model meshes named `Lampenschirm…` or `Lampshade…` cast no lamp or sun shadows and glow in the color of the lamp placed inside them. A tap on the shade switches the lamp.

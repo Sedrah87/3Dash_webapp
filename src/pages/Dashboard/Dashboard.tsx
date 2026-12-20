@@ -3,6 +3,7 @@ import { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Animation, Camera, Color3, Color4, CubicEase, EasingFunction, ShadowGenerator, Tools, Vector3, type AbstractMesh, type Mesh, type Observer, type Scene } from '@babylonjs/core';
 import { createScene, setupSunShadows, type SceneContext } from '../../babylon/SceneManager';
+import { bindLampShades, lampShadesOf, setLampShadeGlow } from '../../babylon/LampShades';
 import { loadModel, createShadowWalls, setTexturesEnabled, setSketchAppearance } from '../../babylon/ModelLoader';
 import { createEdgeOutline, type EdgeOutlineControls } from '../../babylon/EdgeOutline';
 import {
@@ -526,9 +527,18 @@ export default function Dashboard() {
         col.g * multiplier,
         col.b * multiplier,
       ).clampToRef(0, 1, entry.mat.emissiveColor);
+      setLampShadeGlow(modelMeshesRef.current, lightEntityId, entry.mat.emissiveColor);
     },
     [hexToColor3],
   );
+
+  // A lamp inside a shade is drawn by its glowing shade alone
+  const hideShadedBulbs = useCallback(() => {
+    for (const [entityId, entry] of Object.entries(meshMapRef.current)) {
+      if (lampShadesOf(modelMeshesRef.current, entityId).length === 0) continue;
+      for (const bulb of [entry.bulb, ...entry.extraBulbs]) bulb.isVisible = false;
+    }
+  }, []);
 
   // Apply HA state to a light mesh (handles single lights and strip sub-lights)
   const applyLightState = useCallback(
@@ -555,6 +565,7 @@ export default function Dashboard() {
           pl.setEnabled(false);
         }
         mat.emissiveColor = new Color3(0, 0, 0);
+        setLampShadeGlow(modelMeshesRef.current, entityId, null);
         updateLightsOnCount();
         return;
       }
@@ -611,6 +622,7 @@ export default function Dashboard() {
         col.g * haBrightness,
         col.b * haBrightness,
       );
+      setLampShadeGlow(modelMeshesRef.current, entityId, mat.emissiveColor);
 
       updateLightsOnCount();
     },
@@ -671,7 +683,8 @@ export default function Dashboard() {
     const entry = meshMapRef.current[entityId];
     if (!entry) return;
 
-    const meshes = [entry.bulb, ...entry.extraBulbs].filter(Boolean) as Mesh[];
+    const bulbs = [entry.bulb, ...entry.extraBulbs].filter((m) => m?.isVisible);
+    const meshes = [...bulbs, ...lampShadesOf(modelMeshesRef.current, entityId)] as Mesh[];
     for (const m of meshes) hl.addMesh(m, PENDING_COLOR);
 
     let t = 0;
@@ -852,6 +865,9 @@ export default function Dashboard() {
           if (entry.shadowGen) shadowCount++;
           meshMapRef.current[cfg.entityId] = entry;
         });
+
+        bindLampShades(modelMeshesRef.current, config.lights);
+        hideShadedBulbs();
 
         // Freeze PointLight shadow maps after first render (static geometry)
         ctx.scene.onAfterRenderObservable.addOnce(() => {
@@ -1385,13 +1401,15 @@ export default function Dashboard() {
       meshMapRef.current[cfg.entityId] = entry;
     });
 
+    hideShadedBulbs();
+
     // Re-apply current HA states
     for (const entityId of Object.keys(lastStatesRef.current)) {
       if (meshMapRef.current[entityId]) {
         applyLightState(entityId, lastStatesRef.current[entityId]);
       }
     }
-  }, [applyLightState]);
+  }, [applyLightState, hideShadedBulbs]);
 
   // Save current camera pose as the home view
   const saveHomeView = useCallback(() => {

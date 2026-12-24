@@ -96,6 +96,7 @@ The same entity can be placed more than once, for example one vacuum button per 
 - **Format:** one `.glb` file in meters, up to 500 MB. Every device loads the whole file, so smaller is better, especially on phones. Large textures and very detailed furniture are the usual causes of big files.
 - **Exporting from Blender:** turn on **Apply Modifiers**, otherwise walls made by modifiers are missing. Limit the export to visible and renderable objects to leave out helper objects.
 - **Lamp shades:** name a shade `Lampenschirm…` or `Lampshade…` and place the lamp inside it. The shade then lets the light through, glows in the color of the lamp and switches it when tapped. Needs version 1.7.0 or later.
+- **Ceilings:** name each room floor `Boden…` or `Floor…`. The room then gets an invisible ceiling at the top of its walls, so the sun only comes in through windows and doors. Needs version 1.8.0 or later.
 - **Replacing it:** **Settings → System → Replace Model** swaps only the file, for all devices. Lights and settings stay. Keep the same origin, orientation and scale, because everything is placed by coordinates.
 
 **Settings → Environment → Model Orientation** tells the app where north is, so the sun shines in from the right side. While the page is open, a compass lies on the model: drag the dial until its red needle points to real north.

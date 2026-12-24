@@ -5,6 +5,7 @@ import { Animation, Camera, Color3, Color4, CubicEase, EasingFunction, ShadowGen
 import { createScene, setupSunShadows, type SceneContext } from '../../babylon/SceneManager';
 import { bindLampShades, lampShadesOf, setLampShadeGlow } from '../../babylon/LampShades';
 import { loadModel, createShadowWalls, setTexturesEnabled, setSketchAppearance } from '../../babylon/ModelLoader';
+import { createCeilings } from '../../babylon/Ceilings';
 import { createEdgeOutline, type EdgeOutlineControls } from '../../babylon/EdgeOutline';
 import {
   createLightMesh,
@@ -839,7 +840,9 @@ export default function Dashboard() {
 
         // Create invisible shadow wall meshes from config
         const wallMeshes = createShadowWalls(ctx.scene, configRef.current?.shadowWalls || []);
-        const allCasters = [...result.shadowCasters, ...wallMeshes];
+        // Invisible ceilings over every room floor: no sun from above, less light over the walls
+        const ceilings = createCeilings(ctx.scene, modelMeshesRef.current, configRef.current?.lights || []);
+        const allCasters = [...result.shadowCasters, ...wallMeshes, ...ceilings];
 
         shadowCastersRef.current = allCasters;
 
@@ -856,7 +859,7 @@ export default function Dashboard() {
           const canShadow = shadowCount < MAX_POINT_SHADOWS;
           const entry = createLightMesh(ctx.scene, cfg, cfg.entityId, {
             withPointLight: true,
-            shadowCasters: canShadow ? result.shadowCasters : undefined,
+            shadowCasters: canShadow ? [...result.shadowCasters, ...ceilings] : undefined,
             shadowResolution: getSetting('render').pointShadowRes,
           });
           if (entry.shadowGen) shadowCount++;

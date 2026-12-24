@@ -17,3 +17,4 @@
 - Lamp shades: model meshes named `Lampenschirm…` or `Lampshade…` cast no lamp or sun shadows and glow in the color of the lamp placed inside them. A tap on the shade switches the lamp.
 - Dimmed lamps stay visibly lit instead of turning into a dark ball surrounded by light.
 - Phones have a settings button at the top right. Before, the settings could not be opened there while the side panel had no cards.
+- Ceilings: every model mesh named `Boden…` or `Floor…` gets an invisible ceiling of the same shape at the top of its walls. It only casts shadows: the sun no longer shines into rooms from above, and lamps with shadows light less into neighboring rooms. A lamp above the wall top lifts its ceiling.

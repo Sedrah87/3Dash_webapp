@@ -1,5 +1,5 @@
 name: "3Dash Shared"
-version: "1.7.2"
+version: "1.8.0"
 slug: "3dash_shared"
 description: "3Dash with one setup for all devices (fork of kdcius/3Dash_webapp)"
 arch:

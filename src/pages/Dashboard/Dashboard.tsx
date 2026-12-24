@@ -6,11 +6,13 @@ import { createScene, setupSunShadows, type SceneContext } from '../../babylon/S
 import { bindLampShades, lampShadesOf, setLampShadeGlow } from '../../babylon/LampShades';
 import { loadModel, createShadowWalls, setTexturesEnabled, setSketchAppearance } from '../../babylon/ModelLoader';
 import { createCeilings } from '../../babylon/Ceilings';
+import { findRooms, confineLightsToRooms, type RoomMap } from '../../babylon/Rooms';
 import { createEdgeOutline, type EdgeOutlineControls } from '../../babylon/EdgeOutline';
 import {
   createLightMesh,
   removeLightMesh,
   freezePointLightShadows,
+  pointShadowBudget,
   type MeshMap,
   type StripConfig,
 } from '../../babylon/LightMeshFactory';
@@ -155,6 +157,7 @@ export default function Dashboard() {
   }, [showTour]);
   const modelMeshesRef = useRef<AbstractMesh[]>([]);
   const shadowCastersRef = useRef<AbstractMesh[]>([]);
+  const roomMapRef = useRef<RoomMap | null>(null);
   const edgeOutlineRef = useRef<EdgeOutlineControls | null>(null);
   const weatherRef = useRef<WeatherEffectsContext | null>(null);
   const pollWeatherRef = useRef<() => void>(() => {});
@@ -297,8 +300,10 @@ export default function Dashboard() {
       for (const mesh of casters) sg.addShadowCaster(mesh, false);
       entry.shadowGen = sg;
     }
-    // Re-freeze shadow maps
-    freezePointLightShadows(meshMapRef.current);
+    // Lamps without shadows now stay in their own room
+    if (roomMapRef.current) confineLightsToRooms(roomMapRef.current, meshMapRef.current);
+    // Re-freeze shadow maps after they were drawn once
+    sceneCtxRef.current?.scene.onAfterRenderObservable.addOnce(() => freezePointLightShadows(meshMapRef.current));
   }, []);
 
   // Apply perspective mode to the camera
@@ -851,8 +856,7 @@ export default function Dashboard() {
 
         // Create light meshes with shadow-casting PointLights
         // Cap point-light shadow generators to avoid VRAM exhaustion
-        // (each cube shadow map = 6 × 2048² ≈ 100 MB)
-        const MAX_POINT_SHADOWS = 6;
+        const MAX_POINT_SHADOWS = pointShadowBudget(getSetting('render').pointShadowRes);
         let shadowCount = 0;
         const config = configRef.current!;
         config.lights.forEach((cfg) => {
@@ -868,6 +872,10 @@ export default function Dashboard() {
 
         bindLampShades(modelMeshesRef.current, config.lights);
         hideShadedBulbs();
+
+        // Every lamp lights its own room; lamps with shadows also the rooms next to it
+        roomMapRef.current = findRooms(modelMeshesRef.current);
+        confineLightsToRooms(roomMapRef.current, meshMapRef.current);
 
         // Freeze PointLight shadow maps after first render (static geometry)
         ctx.scene.onAfterRenderObservable.addOnce(() => {
@@ -1386,7 +1394,7 @@ export default function Dashboard() {
     );
 
     // Recreate with new strip config (cap shadows like initial creation)
-    const MAX_POINT_SHADOWS = 4;
+    const MAX_POINT_SHADOWS = pointShadowBudget(getSetting('render').pointShadowRes);
     let shadowCount = 0;
     config.lights.forEach((cfg) => {
       const canShadow = shadowCount < MAX_POINT_SHADOWS;
@@ -1402,6 +1410,8 @@ export default function Dashboard() {
     });
 
     hideShadedBulbs();
+    if (roomMapRef.current) confineLightsToRooms(roomMapRef.current, meshMapRef.current);
+    ctx.scene.onAfterRenderObservable.addOnce(() => freezePointLightShadows(meshMapRef.current));
 
     // Re-apply current HA states
     for (const entityId of Object.keys(lastStatesRef.current)) {

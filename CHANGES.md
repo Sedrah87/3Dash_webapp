@@ -18,3 +18,5 @@
 - Dimmed lamps stay visibly lit instead of turning into a dark ball surrounded by light.
 - Phones have a settings button at the top right. Before, the settings could not be opened there while the side panel had no cards.
 - Ceilings: every model mesh named `Boden…` or `Floor…` gets an invisible ceiling of the same shape at the top of its walls. It only casts shadows: the sun no longer shines into rooms from above, and lamps with shadows light less into neighboring rooms. A lamp above the wall top lifts its ceiling.
+- Rooms keep their light: the floors (`Boden…`/`Floor…`) define the rooms. A lamp with shadows lights its own room and the rooms next to it, where its shadows stop it at the walls and let it through open doors. A lamp without shadows stays in its own room. Floors whose name continues another floor's name (`Boden Kammer Podest`) belong to that room.
+- How many lamps cast shadows depends on the lamp shadow resolution: 13 at 512, 53 at 256 (before: always 6, after rebuilding the lights 4). Lamp shadow maps are frozen again after the lights are rebuilt.

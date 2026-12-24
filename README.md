@@ -97,6 +97,7 @@ The same entity can be placed more than once, for example one vacuum button per 
 - **Exporting from Blender:** turn on **Apply Modifiers**, otherwise walls made by modifiers are missing. Limit the export to visible and renderable objects to leave out helper objects.
 - **Lamp shades:** name a shade `Lampenschirm…` or `Lampshade…` and place the lamp inside it. The shade then lets the light through, glows in the color of the lamp and switches it when tapped. Needs version 1.7.0 or later.
 - **Ceilings:** name each room floor `Boden…` or `Floor…`. The room then gets an invisible ceiling at the top of its walls, so the sun only comes in through windows and doors. Needs version 1.8.0 or later.
+- **Rooms:** the same floors tell the app which room each lamp is in. A lamp lights only its own room and, if it casts shadows, the rooms next to it, so light falls through open doors but not through walls. **Settings → Render → lamp shadows**: 512 gives shadows to 13 lamps, 256 to 53. Needs version 1.9.0 or later.
 - **Replacing it:** **Settings → System → Replace Model** swaps only the file, for all devices. Lights and settings stay. Keep the same origin, orientation and scale, because everything is placed by coordinates.
 
 **Settings → Environment → Model Orientation** tells the app where north is, so the sun shines in from the right side. While the page is open, a compass lies on the model: drag the dial until its red needle points to real north.

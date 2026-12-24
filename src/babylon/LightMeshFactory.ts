@@ -239,6 +239,15 @@ export function separateParts(parts: LightPart[]): Vector3[] {
   return spots;
 }
 
+/** Video memory for all lamp shadows together. One cube shadow map holds 6 × res² half-float pixels. */
+const POINT_SHADOW_BUDGET_BYTES = 160 * 1024 * 1024;
+
+/** How many lamps may cast shadows at this shadow resolution (at least 4, as before). */
+export function pointShadowBudget(resolution: number): number {
+  if (resolution <= 0) return 0;
+  return Math.max(4, Math.floor(POINT_SHADOW_BUDGET_BYTES / (6 * resolution * resolution * 8)));
+}
+
 /** Create a shadow generator for a PointLight. */
 function createPointShadowGen(
   light: PointLight,

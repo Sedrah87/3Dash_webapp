@@ -80,6 +80,11 @@ export interface DeviceConfig {
   icon?: string;
   /** Show the state as text. If undefined, only sensors and numbers do. */
   showValue?: boolean;
+  /**
+   * Show the value of this entity next to the icon instead, e.g. the time remaining of a
+   * dishwasher. Shown only while it has a value; otherwise the button looks as without it.
+   */
+  valueEntityId?: string;
   /** If undefined, switches react to a tap and everything else opens its details. */
   tap?: DeviceTap;
   /** Home Assistant area to clean with tap `room`. */

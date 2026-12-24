@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEve
 import { Matrix, Vector3 } from '@babylonjs/core';
 import type { SceneContext } from '../babylon/SceneManager';
 import { separateParts } from '../babylon/LightMeshFactory';
-import { deviceIcon, deviceTap, formatState, isActive, isMissing, showsValue } from '../utils/devices';
+import { deviceIcon, deviceTap, deviceValue, isActive, isMissing, showsValue } from '../utils/devices';
 import type { DeviceConfig, HAState, LightConfig } from '../types';
 import DeviceIcon from './DeviceIcon';
 import './SceneMarkers.css';
@@ -108,7 +108,9 @@ export default function SceneMarkers({ ctx, lights, devices, states, follow, onE
         const rgb = !device || entityId.startsWith('light.') ? state?.attributes?.rgb_color as number[] | undefined : undefined;
         const waiting = pending[key] !== undefined && pending[key] === state?.state;
         const icon = device ? deviceIcon(device) : 'Lightbulb';
-        const value = device && showsValue(device) ? (onEdit ? label : formatState(state)) : null;
+        const value = !device ? null
+          : onEdit ? (showsValue(device) || device.valueEntityId ? label : null)
+          : deviceValue(device, states);
         const classes = ['scene-marker', device && 'device', value !== null && 'value', on && 'on', missing && 'missing',
           waiting && 'waiting', state?.state === 'error' && 'error'].filter(Boolean).join(' ');
         return (

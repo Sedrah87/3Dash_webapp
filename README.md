@@ -91,6 +91,8 @@ Besides lights, any Home Assistant entity can sit on the plan: a vacuum, a switc
 
 The same entity can be placed more than once, for example one vacuum button per room. Holding a button always opens the details.
 
+**Value from another entity** (under *Look*) shows a second entity's value next to the icon, for example the time remaining on the dishwasher button. It appears only while that entity has a value.
+
 ## The 3D model
 
 - **Format:** one `.glb` file in meters, up to 500 MB. Every device loads the whole file, so smaller is better, especially on phones. Large textures and very detailed furniture are the usual causes of big files.

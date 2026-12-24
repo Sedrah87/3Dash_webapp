@@ -41,6 +41,20 @@ export function deviceIcon(device: Pick<DeviceConfig, 'entityId' | 'icon' | 'sho
   return device.icon ?? ICONS[domainOf(device.entityId)] ?? (showsValue(device) ? undefined : 'CircleDot');
 }
 
+const NO_VALUE = new Set(['unknown', 'unavailable', 'none', '']);
+
+/** True if the entity is known and its state is a real value. */
+export function hasValue(state: HAState | undefined): boolean {
+  return !!state && !NO_VALUE.has(String(state.state ?? '').trim().toLowerCase());
+}
+
+/** The value shown next to the icon, or null for the icon alone. */
+export function deviceValue(device: DeviceConfig, states: Record<string, HAState>): string | null {
+  const extra = device.valueEntityId ? states[device.valueEntityId] : undefined;
+  if (extra && hasValue(extra)) return formatState(extra);
+  return showsValue(device) ? formatState(states[device.entityId]) : null;
+}
+
 export const isMissing = (state: HAState | undefined) => !state || state.state === 'unavailable';
 export const isActive = (state: HAState | undefined) => !!state && ACTIVE.has(state.state);
 
@@ -49,6 +63,8 @@ export function formatState(state: HAState | undefined): string {
   const unit = state.attributes?.unit_of_measurement as string | undefined;
   const n = state.state.trim() === '' ? NaN : Number(state.state);
   if (!Number.isFinite(n)) return state.state.replace(/_/g, ' ');
+  // 95 min reads better as 1:35 h
+  if (unit === 'min' && n >= 60) return `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, '0')} h`;
   const text = n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) >= 100 ? 0 : 1 });
   return unit ? `${text} ${unit}` : text;
 }

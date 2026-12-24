@@ -36,6 +36,7 @@ export default function DeviceForm({
   const [label, setLabel] = useState('');
   const [icon, setIcon] = useState<string | undefined>();
   const [showValue, setShowValue] = useState<boolean | undefined>();
+  const [valueEntityId, setValueEntityId] = useState('');
   const [tap, setTap] = useState<DeviceTap | undefined>();
   const [area, setArea] = useState('');
 
@@ -45,6 +46,7 @@ export default function DeviceForm({
     setLabel(editDevice?.label ?? '');
     setIcon(editDevice?.icon);
     setShowValue(editDevice?.showValue);
+    setValueEntityId(editDevice?.valueEntityId ?? '');
     setTap(editDevice?.tap);
     setArea(editDevice?.area ?? '');
   }, [open, editDevice]);
@@ -64,6 +66,7 @@ export default function DeviceForm({
       position,
       ...(icon ? { icon } : {}),
       ...(showValue !== undefined ? { showValue } : {}),
+      ...(valueEntityId.trim() ? { valueEntityId: valueEntityId.trim() } : {}),
       ...(currentTap !== choices[0] ? { tap: currentTap } : {}),
       ...(currentTap === 'room' ? { area: area.trim() } : {}),
     });
@@ -119,6 +122,11 @@ export default function DeviceForm({
           <input type="checkbox" checked={showsValue({ entityId: id, showValue })} onChange={(e) => setShowValue(e.target.checked)} />
           Show state as text
         </label>
+        <div className="field-group">
+          <label className="field-label">Value from another entity</label>
+          <EntityPicker value={valueEntityId} onChange={setValueEntityId} placeholder="sensor.dishwasher_time_remaining" entities={haEntities} className="field-input" />
+        </div>
+        <div className="device-hint">Shown next to the icon only while it has a value, e.g. the time remaining.</div>
         <div className="device-icons">
           <button type="button" className={icon ? '' : 'active'} title="Automatic" onClick={() => setIcon(undefined)}>
             {automatic && !icon ? <DeviceIcon name={automatic} size={16} /> : 'Auto'}

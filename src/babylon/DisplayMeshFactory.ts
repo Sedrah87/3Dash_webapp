@@ -7,6 +7,7 @@ import {
   Color3 as BABYLON_Color3,
   type Mesh,
 } from '@babylonjs/core';
+import { hasValue } from '../utils/devices';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { icons } from 'lucide-react';
@@ -189,12 +190,7 @@ interface SourceRenderInfo {
   fontWeight: 'normal' | 'bold';
 }
 
-const NO_VALUE = new Set(['unknown', 'unavailable', 'none', '']);
-
-/** True if the entity is known and its state is a real value. */
-export function hasValue(state: HAState | undefined): boolean {
-  return !!state && !NO_VALUE.has(String(state.state ?? '').trim().toLowerCase());
-}
+export { hasValue };
 
 /**
  * Redraw display texture with current HA state values.

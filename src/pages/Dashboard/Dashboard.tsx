@@ -1109,7 +1109,7 @@ export default function Dashboard() {
       }
     }
 
-    const deviceIds = new Set(config.devices?.map((d) => d.entityId));
+    const deviceIds = new Set(config.devices?.flatMap((d) => (d.valueEntityId ? [d.entityId, d.valueEntityId] : [d.entityId])));
 
     const callbacks = {
       onStatusChanged: (status: HAConnectionStatus) => setHaStatus(status),

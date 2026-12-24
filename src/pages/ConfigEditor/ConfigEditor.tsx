@@ -1171,7 +1171,7 @@ export default function ConfigEditor() {
       rebuildAllDisplayMeshes(scene, displayMeshMapRef.current, updated);
       for (const entry of Object.values(displayMeshMapRef.current)) {
         entry.plane.isPickable = true;
-        updateDisplayTexture(entry, {});
+        updateDisplayTexture(entry, buildMockupStates(updated));
       }
 
       try {

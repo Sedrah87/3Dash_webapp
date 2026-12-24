@@ -189,6 +189,13 @@ interface SourceRenderInfo {
   fontWeight: 'normal' | 'bold';
 }
 
+const NO_VALUE = new Set(['unknown', 'unavailable', 'none', '']);
+
+/** True if the entity is known and its state is a real value. */
+export function hasValue(state: HAState | undefined): boolean {
+  return !!state && !NO_VALUE.has(String(state.state ?? '').trim().toLowerCase());
+}
+
 /**
  * Redraw display texture with current HA state values.
  * `states` is a map of entityId → HAState.
@@ -204,10 +211,20 @@ export function updateDisplayTexture(
   const defaultColor = cfg.color ?? '#38bdf8';
   const align = cfg.textAlign ?? 'center';
 
+  // Sources without a value (e.g. the time remaining of an idle dishwasher) are left out,
+  // and the display hides while none of its sources has one
+  const shown = cfg.showWithoutValue ? sources : sources.filter((src) => hasValue(states[src.entityId]));
+  const visible = sources.length === 0 || shown.length > 0;
+  entry.plane.isVisible = visible;
+  if (!visible) {
+    entry.lastText = '';
+    return;
+  }
+
   // Build per-source render info
   const items: SourceRenderInfo[] = [];
   let conditionalBg: string | undefined;
-  for (const src of sources) {
+  for (const src of shown) {
     const ha = states[src.entityId];
     let valueStr: string;
     if (!ha) {

@@ -157,6 +157,11 @@ export interface DisplayConfig {
   clickable?: boolean;
   /** Default animation for this display (can be overridden per-condition). */
   animation?: DisplayAnimation;
+  /**
+   * Also show sources whose state is unknown or unavailable. By default they are left out,
+   * and the display hides while none of its sources has a value.
+   */
+  showWithoutValue?: boolean;
 }
 
 export interface OnboardingState {

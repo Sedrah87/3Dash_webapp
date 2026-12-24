@@ -97,6 +97,7 @@ export default function DisplayForm({
   const [backgroundColor, setBackgroundColor] = useState('transparent');
   const [bgEnabled, setBgEnabled] = useState(false);
   const [clickable, setClickable] = useState(false);
+  const [showWithoutValue, setShowWithoutValue] = useState(false);
   const [animation, setAnimation] = useState<DisplayAnimation | undefined>();
 
   useEffect(() => {
@@ -119,6 +120,7 @@ export default function DisplayForm({
       setBackgroundColor(bg === 'transparent' ? '#1a1a2e' : bg);
       setBgEnabled(bg !== 'transparent');
       setClickable(editDisplay.clickable ?? false);
+      setShowWithoutValue(editDisplay.showWithoutValue ?? false);
       setAnimation(editDisplay.animation);
     } else {
       setLabel('');
@@ -130,6 +132,7 @@ export default function DisplayForm({
       setBackgroundColor('#1a1a2e');
       setBgEnabled(false);
       setClickable(false);
+      setShowWithoutValue(false);
       setAnimation(undefined);
     }
   }, [editDisplay]);
@@ -178,9 +181,10 @@ export default function DisplayForm({
       mirrorH: mirrorH || undefined,
       mirrorV: mirrorV || undefined,
       clickable: clickable || undefined,
+      showWithoutValue: showWithoutValue || undefined,
       animation,
     });
-  }, [label, sources, position, normal, textAlign, opacity, mirrorH, mirrorV, bgEnabled, backgroundColor, clickable, animation, editDisplay, onSave]);
+  }, [label, sources, position, normal, textAlign, opacity, mirrorH, mirrorV, bgEnabled, backgroundColor, clickable, showWithoutValue, animation, editDisplay, onSave]);
 
   const handlePosChange = useCallback(
     (axis: 'x' | 'y' | 'z', value: number) => {
@@ -523,6 +527,12 @@ export default function DisplayForm({
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text)', cursor: 'pointer' }}>
             <input type="checkbox" checked={clickable} onChange={(e) => setClickable(e.target.checked)} />
             Clickable (open detail modal on tap)
+          </label>
+        </div>
+        <div className="field-group">
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text)', cursor: 'pointer' }}>
+            <input type="checkbox" checked={showWithoutValue} onChange={(e) => setShowWithoutValue(e.target.checked)} />
+            Show without value (unknown, unavailable)
           </label>
         </div>
         <div className="field-group">

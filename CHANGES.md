@@ -25,3 +25,4 @@
 - Candles: the light shape *Candle* stands on its position and has a wax body, a moving flame and a flickering light. Lights with `Kerze` or `candle` in their name get this shape when they are added. The flame stays still while the light's effect is `None`, and on devices set to reduced motion. Candles cast no shadows.
 - History graphs wait until Home Assistant has accepted the connection and try again after three seconds. Before, they showed `Failed to load` for up to five minutes, because they asked before the model had loaded.
 - Candles: the light shape *Three candles* shows a group of three candles of different heights as one light, sized for a lantern. While a candle is being placed, clicks pass through glass, so it can go into a lantern.
+- Surfaces less than a millimeter apart, such as the screen of a TV, no longer flicker when the camera is far away, as on a phone held upright. The near plane now moves with the camera distance.

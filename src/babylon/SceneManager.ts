@@ -34,6 +34,9 @@ export interface CreateSceneOptions {
   compact?: boolean;
 }
 
+/** Closest distance the camera draws, in meters. */
+const MIN_NEAR = 0.1;
+
 export function createScene(
   canvas: HTMLCanvasElement,
   options?: CreateSceneOptions,
@@ -71,8 +74,14 @@ export function createScene(
     scene,
   );
   camera.fov = 0.6;
-  camera.minZ = 0.1;
+  camera.minZ = MIN_NEAR;
   camera.maxZ = 100;
+  // Depth gets coarser with the distance. From far away (a phone held upright), surfaces less than a
+  // millimeter apart, like the screen of a TV, would flicker. A near plane further out prevents that.
+  scene.onBeforeRenderObservable.add(() => {
+    const near = Math.max(MIN_NEAR, camera.radius / 20);
+    if (Math.abs(camera.minZ - near) > near * 0.02) camera.minZ = near;
+  });
   camera.inputs.clear();
   camera.inputs.addMouseWheel();
   camera.inputs.addPointers();

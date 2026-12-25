@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { Matrix, Vector3 } from '@babylonjs/core';
 import type { SceneContext } from '../babylon/SceneManager';
+import { isCandleShape } from '../babylon/Candle';
 import { separateParts } from '../babylon/LightMeshFactory';
 import { deviceIcon, deviceTap, deviceValue, isActive, isMissing, showsValue } from '../utils/devices';
 import type { DeviceConfig, HAState, LightConfig } from '../types';
@@ -40,7 +41,7 @@ export default function SceneMarkers({ ctx, lights, devices, states, follow, onE
     ...(lights ?? []).flatMap((light) => {
       const spots = light.parts?.length ? separateParts(light.parts) : [];
       const points = spots.length > 1 ? spots : [toVector(light.position)];
-      return points.map((point, i) => ({ key: `${light.entityId}_${i}`, entityId: light.entityId, label: light.label, point, icon: light.shape === 'candle' ? 'Flame' : 'Lightbulb' }));
+      return points.map((point, i) => ({ key: `${light.entityId}_${i}`, entityId: light.entityId, label: light.label, point, icon: isCandleShape(light.shape) ? 'Flame' : 'Lightbulb' }));
     }),
     ...devices.map((device) => ({ key: device.id, entityId: device.entityId, label: device.label, point: toVector(device.position), device })),
   ], [lights, devices]);

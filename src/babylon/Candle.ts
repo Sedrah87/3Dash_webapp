@@ -1,23 +1,27 @@
 import {
   Color3,
+  Mesh,
   MeshBuilder,
   StandardMaterial,
   Vector3,
   VertexBuffer,
-  type Mesh,
   type Observer,
   type PointLight,
   type Scene,
 } from '@babylonjs/core';
-import type { HAState, LightSize } from '../types';
+import type { HAState, LightShape, LightSize } from '../types';
 import { MAX_LIGHTS } from './ModelLoader';
 
 export const CANDLE_DIAMETER = 0.1;
 export const CANDLE_HEIGHT = 0.15;
+/** Three candles of this size fit into a lantern with a base of 24 cm. */
+export const TRIO_DIAMETER = 0.07;
+export const TRIO_HEIGHT = 0.17;
 /** Color of a candle without a color of its own, in Kelvin. */
 export const CANDLE_WARMTH = 2000;
 /** A candle lights far less than a lamp. */
-export const CANDLE_LIGHT = 0.3;
+const CANDLE_LIGHT = 0.3;
+const TRIO_LIGHT = 0.6;
 const LIGHT_RANGE = 3;
 
 /** The flame itself is paler than the light it gives. */
@@ -26,10 +30,27 @@ const WAX = new Color3(0.93, 0.87, 0.74);
 /** Keeps an unlit candle visible in the dark, about as bright as the furniture. */
 const WAX_AT_NIGHT = WAX.scale(0.16);
 
+/** Where the candles of a shape stand (in diameters) and how high they are (as a share of the height). */
+const SINGLE = [{ x: 0, z: 0, height: 1 }];
+const TRIO = [
+  { x: -0.53, z: 0.43, height: 1 },
+  { x: 0.53, z: 0.36, height: 0.85 },
+  { x: 0, z: -0.57, height: 0.7 },
+];
+
+export function isCandleShape(shape?: LightShape | string): boolean {
+  return shape === 'candle' || shape === 'candles';
+}
+
+const layout = (shape?: LightShape) => (shape === 'candles' ? TRIO : SINGLE);
+
 export interface Candle {
+  /** All wax bodies in one mesh. */
   body: Mesh;
-  flame: Mesh;
+  flames: Mesh[];
   wick: Mesh;
+  /** How much light it gives compared to a lamp. */
+  lightShare: number;
   /** Where the light of the flame starts. */
   lightPosition: Vector3;
   lightRange: number;
@@ -38,8 +59,25 @@ export interface Candle {
   dispose: () => void;
 }
 
-export function candleSize(size?: LightSize): { diameter: number; height: number } {
-  return { diameter: size?.diameter ?? CANDLE_DIAMETER, height: size?.height ?? CANDLE_HEIGHT };
+/** Size of one candle; of three, the height is that of the tallest. */
+export function candleSize(size?: LightSize, shape?: LightShape): { diameter: number; height: number } {
+  const trio = shape === 'candles';
+  return {
+    diameter: size?.diameter ?? (trio ? TRIO_DIAMETER : CANDLE_DIAMETER),
+    height: size?.height ?? (trio ? TRIO_HEIGHT : CANDLE_HEIGHT),
+  };
+}
+
+/** Width of the area the candles stand on. */
+export function candleFootprint(size?: LightSize, shape?: LightShape): number {
+  return candleSize(size, shape).diameter * (shape === 'candles' ? 2.15 : 1);
+}
+
+function merge(meshes: Mesh[], name: string): Mesh {
+  if (meshes.length === 1) return meshes[0];
+  const merged = Mesh.MergeMeshes(meshes, true, true)!;
+  merged.name = name;
+  return merged;
 }
 
 /** Candles in HA often have an effect for the flicker. Without effects, a candle always flickers. */
@@ -48,13 +86,21 @@ export function candleFlickers(state: HAState): boolean {
   return typeof effect !== 'string' || !/^(none|off)$/i.test(effect);
 }
 
-/** Wax body. Its origin is the foot of the candle, so the position is where it stands. */
-export function createCandleBody(scene: Scene, name: string, size?: LightSize): Mesh {
-  const { diameter, height } = candleSize(size);
+/** Wax body, or three in one mesh. Its origin is at the foot, so the position is where it stands. */
+export function createCandleBody(scene: Scene, name: string, size?: LightSize, shape?: LightShape): Mesh {
+  const { diameter, height } = candleSize(size, shape);
+  return merge(layout(shape).map((spot) => {
+    const wax = createWax(scene, name, diameter, height * spot.height);
+    wax.position.set(spot.x * diameter, 0, spot.z * diameter);
+    return wax;
+  }), name);
+}
+
+function createWax(scene: Scene, name: string, diameter: number, height: number): Mesh {
   const r = diameter / 2;
   const edge = Math.min(r, height) * 0.2;
   // Rounded edge and a small hollow around the wick
-  const shape = [
+  const profile = [
     new Vector3(0, 0, 0),
     new Vector3(r, 0, 0),
     new Vector3(r, height - edge, 0),
@@ -63,7 +109,7 @@ export function createCandleBody(scene: Scene, name: string, size?: LightSize): 
     new Vector3(r * 0.6, height - edge * 0.6, 0),
     new Vector3(0, height - edge * 0.8, 0),
   ];
-  return MeshBuilder.CreateLathe(name, { shape, tessellation: 24 }, scene);
+  return MeshBuilder.CreateLathe(name, { shape: profile, tessellation: 24 }, scene);
 }
 
 /** Drop-shaped flame with its origin at the bottom. Vertex colors run from the bright core to the orange tip. */
@@ -86,7 +132,7 @@ function createFlame(scene: Scene, name: string, width: number, height: number):
 }
 
 /**
- * A candle: wax body, wick and flame. `flameMat` colors the flame. With `animate`, the flame
+ * A candle, or three as one light: wax body, wick and flame. `flameMat` colors the flame. With `animate`, the flame
  * moves and its light flickers.
  */
 export function createCandle(
@@ -96,8 +142,10 @@ export function createCandle(
   size: LightSize | undefined,
   flameMat: StandardMaterial,
   animate: boolean,
+  shape?: LightShape,
 ): Candle {
-  const { diameter, height } = candleSize(size);
+  const { diameter, height } = candleSize(size, shape);
+  const spots = layout(shape).map((s) => new Vector3(s.x * diameter, height * s.height, s.z * diameter));
   const flameHeight = Math.min(diameter * 1.1, height * 1.2);
   const wickHeight = flameHeight * 0.2;
 
@@ -110,54 +158,69 @@ export function createCandle(
   wickMat.disableLighting = true;
   wickMat.emissiveColor = new Color3(0.08, 0.06, 0.05);
 
-  const body = createCandleBody(scene, `bulb_${id}`, size);
+  const body = createCandleBody(scene, `bulb_${id}`, size, shape);
   body.position = position.clone();
   body.material = waxMat;
 
-  const wick = MeshBuilder.CreateCylinder(`candlewick_${id}`, {
-    diameter: diameter * 0.06, height: wickHeight * 2, tessellation: 6,
-  }, scene);
-  wick.position = position.add(new Vector3(0, height, 0));
+  const wick = merge(spots.map((top) => {
+    const mesh = MeshBuilder.CreateCylinder(`candlewick_${id}`, {
+      diameter: diameter * 0.06, height: wickHeight * 2, tessellation: 6,
+    }, scene);
+    mesh.position = top.clone();
+    return mesh;
+  }), `candlewick_${id}`);
+  wick.position.addInPlace(position);
   wick.material = wickMat;
 
-  const flame = createFlame(scene, `candleflame_${id}`, flameHeight * 0.45, flameHeight);
-  flame.position = position.add(new Vector3(0, height + wickHeight * 0.5, 0));
-  flame.material = flameMat;
+  const flames = spots.map((top, i) => {
+    const flame = createFlame(scene, `candleflame_${id}_${i}`, flameHeight * 0.45, flameHeight);
+    flame.position = position.add(top).add(new Vector3(0, wickHeight * 0.5, 0));
+    flame.material = flameMat;
+    return flame;
+  });
 
   let lit: Parameters<Candle['setLit']>[0] = null;
   let observer: Observer<Scene> | null = null;
   const still = () => {
-    flame.scaling.set(1, 1, 1);
-    flame.rotation.set(0, 0, 0);
+    for (const flame of flames) {
+      flame.scaling.set(1, 1, 1);
+      flame.rotation.set(0, 0, 0);
+    }
   };
   const stop = () => {
     if (observer) scene.onBeforeRenderObservable.remove(observer);
     observer = null;
   };
 
-  // Every candle starts somewhere else, so they do not flicker together
-  const phase = Math.random() * 1000;
+  // Every flame starts somewhere else, so they do not flicker together
+  const phases = flames.map(() => Math.random() * 1000);
   const flicker = () => {
     if (!lit) return;
-    const t = performance.now() / 1000 + phase;
-    const slow = Math.sin(t * 2.1) + Math.sin(t * 3.7 + 1.3);
-    const fast = Math.sin(t * 9.3 + 0.7) + Math.sin(t * 14.9 + 2.1);
-    const level = 1 + 0.05 * slow + 0.035 * fast; // about 0.83 to 1.17
-    flame.scaling.set(2 - level, 1 + (level - 1) * 1.6, 2 - level);
-    flame.rotation.x = 0.05 * Math.sin(t * 1.7) + 0.03 * Math.sin(t * 6.1);
-    flame.rotation.z = 0.05 * Math.sin(t * 2.3 + 2) + 0.03 * Math.sin(t * 7.3);
-    if (lit.light) lit.light.intensity = lit.intensity * level;
+    const now = performance.now() / 1000;
+    let total = 0;
+    flames.forEach((flame, i) => {
+      const t = now + phases[i];
+      const slow = Math.sin(t * 2.1) + Math.sin(t * 3.7 + 1.3);
+      const fast = Math.sin(t * 9.3 + 0.7) + Math.sin(t * 14.9 + 2.1);
+      const level = 1 + 0.05 * slow + 0.035 * fast; // about 0.83 to 1.17
+      flame.scaling.set(2 - level, 1 + (level - 1) * 1.6, 2 - level);
+      flame.rotation.x = 0.05 * Math.sin(t * 1.7) + 0.03 * Math.sin(t * 6.1);
+      flame.rotation.z = 0.05 * Math.sin(t * 2.3 + 2) + 0.03 * Math.sin(t * 7.3);
+      total += level;
+    });
+    if (lit.light) lit.light.intensity = (lit.intensity * total) / flames.length;
   };
 
   return {
     body,
-    flame,
+    flames,
     wick,
+    lightShare: shape === 'candles' ? TRIO_LIGHT : CANDLE_LIGHT,
     lightPosition: position.add(new Vector3(0, height + flameHeight * 0.6, 0)),
     lightRange: LIGHT_RANGE,
     setLit: (next) => {
       lit = next;
-      flame.setEnabled(next !== null);
+      for (const flame of flames) flame.setEnabled(next !== null);
       if (next) flameMat.emissiveColor = Color3.Lerp(next.color, FLAME_CORE, 0.6);
       // Warm light shines through the wax
       waxMat.emissiveColor = next ? Color3.Lerp(next.color, FLAME_CORE, 0.6).multiply(WAX).scale(0.35) : WAX_AT_NIGHT;

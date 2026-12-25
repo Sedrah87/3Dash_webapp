@@ -10,7 +10,7 @@ import {
   type AbstractMesh,
 } from '@babylonjs/core';
 import type { LightConfig, LightPart, LightSize } from '../types';
-import { candleSize, createCandle, type Candle } from './Candle';
+import { candleFootprint, candleSize, createCandle, isCandleShape, type Candle } from './Candle';
 
 export interface LightMeshEntry {
   bulb: Mesh;
@@ -27,7 +27,7 @@ export interface LightMeshEntry {
   /** Custom hitbox mesh for click detection. Invisible by default, shown when editing. */
   hitboxMesh?: Mesh;
   hitboxMat?: StandardMaterial;
-  /** Set for lights with the shape `candle`. `bulb` is then the wax body, `mat` colors the flame. */
+  /** Set for lights with the shape `candle` or `candles`. `bulb` is then the wax body, `mat` colors the flame. */
   candle?: Candle;
 }
 
@@ -99,10 +99,10 @@ export function createLightMesh(
     // All parts non-pickable when multi-part (hitbox handles clicks)
     bulb.isPickable = false;
     for (const eb of extraBulbs) eb.isPickable = false;
-  } else if (cfg.shape === 'candle') {
-    candle = createCandle(scene, id, pos, cfg.size, mat, animateCandles);
+  } else if (isCandleShape(cfg.shape)) {
+    candle = createCandle(scene, id, pos, cfg.size, mat, animateCandles, cfg.shape);
     bulb = candle.body;
-    extraBulbs.push(candle.wick, candle.flame);
+    extraBulbs.push(candle.wick, ...candle.flames);
     for (const mesh of [bulb, ...extraBulbs]) {
       mesh.metadata = { entityId: cfg.entityId };
       mesh.applyFog = false;
@@ -225,9 +225,11 @@ export function createLightMesh(
         : pos.clone();
       hitboxMesh.position = hbPos;
     } else if (candle) {
-      const { diameter, height } = candleSize(cfg.size);
-      const hbHeight = Math.max(height + diameter, MIN_CANDLE_HITBOX);
-      const hbWidth = Math.max(diameter, MIN_CANDLE_HITBOX);
+      const { diameter, height } = candleSize(cfg.size, cfg.shape);
+      // Reaches above the flames of three candles: seen from above, a tap on them would hit the glass of the lantern
+      const above = cfg.shape === 'candles' ? diameter * 2.5 : diameter;
+      const hbHeight = Math.max(height + above, MIN_CANDLE_HITBOX);
+      const hbWidth = Math.max(candleFootprint(cfg.size, cfg.shape), MIN_CANDLE_HITBOX);
       hitboxMesh = MeshBuilder.CreateBox(`hitbox_${id}`, { width: hbWidth, height: hbHeight, depth: hbWidth }, scene);
       hitboxMesh.position = pos.add(new Vector3(0, hbHeight / 2, 0));
     } else {

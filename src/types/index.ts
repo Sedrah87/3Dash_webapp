@@ -36,8 +36,11 @@ export interface HitboxConfig {
   position?: LightPosition;
 }
 
-/** A `candle` stands on its position; its size is `diameter` and `height`. */
-export type LightShape = 'sphere' | 'cube' | 'candle';
+/**
+ * A `candle` stands on its position; its size is `diameter` and `height`. `candles` are three
+ * candles of different heights as one light; its size is that of the tallest.
+ */
+export type LightShape = 'sphere' | 'cube' | 'candle' | 'candles';
 
 export interface LightConfig {
   entityId: string;

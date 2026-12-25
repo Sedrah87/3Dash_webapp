@@ -13,6 +13,7 @@ import {
   CubicEase,
   EasingFunction,
   Tools,
+  type AbstractMesh,
   type Mesh,
   type LinesMesh,
   type Observer,
@@ -22,7 +23,7 @@ import { createScene, type SceneContext } from '../../babylon/SceneManager';
 import { loadModel } from '../../babylon/ModelLoader';
 import { createEdgeOutline } from '../../babylon/EdgeOutline';
 import { removeLightMesh, rebuildAllMeshes, type MeshMap } from '../../babylon/LightMeshFactory';
-import { createCandleBody } from '../../babylon/Candle';
+import { createCandleBody, isCandleShape } from '../../babylon/Candle';
 import {
   createDisplayMesh,
   removeDisplayMesh,
@@ -55,6 +56,12 @@ import type { LightConfig, LightGroup, DisplayConfig, ShadowWallConfig, DeviceCo
 import './ConfigEditor.css';
 
 const NO_STATES: Record<string, HAState> = {};
+
+/** Glass, also while the sketch style replaces the materials of the model. */
+function isSeeThrough(mesh: AbstractMesh): boolean {
+  const mat = mesh.metadata?.originalMaterial ?? mesh.material;
+  return !!mat && mat.alpha < 0.9;
+}
 
 export default function ConfigEditor() {
   const navigate = useNavigate();
@@ -310,8 +317,8 @@ export default function ConfigEditor() {
             height: sz.height ?? 0.3,
             depth: sz.depth ?? 0.3,
           }, scene);
-        } else if (sh === 'candle') {
-          m = createCandleBody(scene, name, sz);
+        } else if (sh === 'candle' || sh === 'candles') {
+          m = createCandleBody(scene, name, sz, sh);
         } else {
           m = MeshBuilder.CreateSphere(name, {
             diameter: sz.diameter ?? 0.25,
@@ -567,7 +574,11 @@ export default function ConfigEditor() {
 
       if (placingModeRef.current) {
         // Re-pick excluding preview meshes so we hit the model surface
-        const placePick = ctx.scene.pick(evt.offsetX, evt.offsetY, (m) => !m.metadata?.previewTarget && !m.name.startsWith('hitbox_'));
+        const placingCandle = panelOpenRef.current && isCandleShape(previewInfoRef.current.shape);
+        const placePick = ctx.scene.pick(evt.offsetX, evt.offsetY, (m) =>
+          !m.metadata?.previewTarget && !m.name.startsWith('hitbox_')
+          // A candle can go into a lantern, so clicks pass through its glass
+          && !(placingCandle && isSeeThrough(m)));
         if (!placePick.hit || !placePick.pickedPoint) return;
         posUndoStackRef.current.push({ ...positionRef.current });
         const p = placePick.pickedPoint;
@@ -597,7 +608,7 @@ export default function ConfigEditor() {
           positionRef.current = newPos;
         } else {
           // Light placing mode: offset Y slightly, but a candle stands on the surface
-          const lift = panelOpenRef.current && previewInfoRef.current.shape === 'candle' ? 0 : 0.2;
+          const lift = placingCandle ? 0 : 0.2;
           const newPos: LightPosition = {
             x: parseFloat(p.x.toFixed(3)),
             y: parseFloat((p.y + lift).toFixed(3)),

@@ -24,3 +24,4 @@
 - Devices: *Value from another entity* shows that entity's value next to the icon, e.g. the time remaining of a dishwasher, only while it has a value. Durations of an hour or more in minutes read as `1:35 h`.
 - Candles: the light shape *Candle* stands on its position and has a wax body, a moving flame and a flickering light. Lights with `Kerze` or `candle` in their name get this shape when they are added. The flame stays still while the light's effect is `None`, and on devices set to reduced motion. Candles cast no shadows.
 - History graphs wait until Home Assistant has accepted the connection and try again after three seconds. Before, they showed `Failed to load` for up to five minutes, because they asked before the model had loaded.
+- Candles: the light shape *Three candles* shows a group of three candles of different heights as one light, sized for a lantern. While a candle is being placed, clicks pass through glass, so it can go into a lantern.

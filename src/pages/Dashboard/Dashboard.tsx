@@ -26,7 +26,7 @@ import {
 } from '../../babylon/DisplayMeshFactory';
 import { getConfig, updateConfig, getModelBlob } from '../../services/configApi';
 import { storageKey } from '../../services/serverApi';
-import { CANDLE_LIGHT, CANDLE_WARMTH, candleFlickers } from '../../babylon/Candle';
+import { CANDLE_WARMTH, candleFlickers } from '../../babylon/Candle';
 import { COMPACT, IN_CARD, openMoreInfo } from '../../services/compactMode';
 import { getEntityCache, setEntityCache } from '../../services/entityCache';
 import type { HAEntityOption } from '../../components/EntityPicker';
@@ -589,7 +589,7 @@ export default function Dashboard() {
       // Strip sub-lights share the total intensity; single lights get full intensity
       const perLightIntensity = isStrip
         ? (haBrightness * 0.8 * multiplier) / allLights.length
-        : haBrightness * 0.8 * multiplier * (entry.candle ? CANDLE_LIGHT : 1);
+        : haBrightness * 0.8 * multiplier * (entry.candle?.lightShare ?? 1);
 
       // Determine color: remote mode > HA rgb_color > HA color_temp > config warmth > default warm white
       let col = new Color3(1, 0.9, 0.7);

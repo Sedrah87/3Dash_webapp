@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, forwardRef, useImperativeHandle } fro
 import type { LightConfig, LightShape, LightType, LightPosition, LightPart, HitboxConfig } from '../types';
 import { FormPanel, AccordionSection } from './FormPanel';
 import EntityPicker, { type HAEntityOption } from './EntityPicker';
-import { CANDLE_DIAMETER, CANDLE_HEIGHT, CANDLE_WARMTH } from '../babylon/Candle';
+import { CANDLE_WARMTH, candleSize, isCandleShape } from '../babylon/Candle';
 
 /** Lights with such a name start as a candle when they are added. */
 const CANDLE_NAME = /kerze|candle/i;
@@ -199,7 +199,7 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
     if (!open) return;
     const size: Record<string, number> = shape === 'cube'
       ? { width, height, depth }
-      : shape === 'candle' ? { diameter, height } : { diameter };
+      : isCandleShape(shape) ? { diameter, height } : { diameter };
     const hitbox = (useCustomHitbox || multiPart)
       ? {
           shape: hbShape,
@@ -228,7 +228,7 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
 
     const size = shape === 'cube'
       ? { width, height, depth }
-      : shape === 'candle' ? { diameter, height } : { diameter };
+      : isCandleShape(shape) ? { diameter, height } : { diameter };
 
     const hitbox: HitboxConfig | undefined = (useCustomHitbox || multiPart)
       ? {
@@ -277,12 +277,13 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
   const changeShape = useCallback((next: LightShape) => {
     setShape(next);
     if (next === shape) return;
-    if (next === 'candle') {
-      setDiameter(CANDLE_DIAMETER);
-      setHeight(CANDLE_HEIGHT);
+    if (isCandleShape(next)) {
+      const size = candleSize(undefined, next);
+      setDiameter(size.diameter);
+      setHeight(size.height);
       setWarmth(CANDLE_WARMTH);
       setType((t) => (t === 'toggle' ? 'dimmeable' : t));
-    } else if (shape === 'candle') {
+    } else if (isCandleShape(shape)) {
       setDiameter(0.25);
       setHeight(0.3);
       setWarmth(3000);
@@ -334,7 +335,7 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
             onSelect={(e) => {
               if (!label.trim() && e.friendly_name) setLabel(e.friendly_name);
               const isCandle = e.entity_id.startsWith('light.') && CANDLE_NAME.test(`${e.entity_id} ${e.friendly_name ?? ''}`);
-              if (!editLight && !multiPart && isCandle) changeShape('candle');
+              if (!editLight && !multiPart && isCandle && !isCandleShape(shape)) changeShape('candle');
             }}
             placeholder="light.salon"
             entities={haEntities}
@@ -411,7 +412,7 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
       </AccordionSection>
 
       <AccordionSection title="Shape">
-        {shape !== 'candle' && <div className="field-group">
+        {!isCandleShape(shape) && <div className="field-group">
           <label className="field-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <input
               type="checkbox"
@@ -552,10 +553,11 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
                 <option value="sphere">Sphere</option>
                 <option value="cube">Cube</option>
                 <option value="candle">Candle</option>
+                <option value="candles">Three candles</option>
               </select>
             </div>
 
-            {shape === 'candle' ? (
+            {isCandleShape(shape) ? (
               <div className="row3">
                 <div className="field-group">
                   <label className="field-label">Diameter</label>
@@ -565,7 +567,7 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
                     value={diameter}
                     step={0.01}
                     min={0.02}
-                    onChange={(e) => setDiameter(parseFloat(e.target.value) || CANDLE_DIAMETER)}
+                    onChange={(e) => setDiameter(parseFloat(e.target.value) || candleSize(undefined, shape).diameter)}
                   />
                 </div>
                 <div className="field-group">
@@ -576,7 +578,7 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
                     value={height}
                     step={0.01}
                     min={0.02}
-                    onChange={(e) => setHeight(parseFloat(e.target.value) || CANDLE_HEIGHT)}
+                    onChange={(e) => setHeight(parseFloat(e.target.value) || candleSize(undefined, shape).height)}
                   />
                 </div>
               </div>

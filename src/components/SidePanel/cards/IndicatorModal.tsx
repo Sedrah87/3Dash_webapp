@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import type { IndicatorCard, HAState, HAHistoryPoint } from '../../../types';
-import { fetchHistory, generateDemoHistory } from '../../../services/haHistoryApi';
+import type { IndicatorCard, HAState } from '../../../types';
+import { useHistory } from '../../../services/useHistory';
 import { useDemoMode } from '../../../contexts/DemoModeContext';
 import LucideIcon from './LucideIcon';
 import './IndicatorModal.css';
@@ -71,33 +71,9 @@ export default function IndicatorModal({
 }: Props) {
   const { demoMode } = useDemoMode();
   const [period, setPeriod] = useState<string>('24h');
-  const [points, setPoints] = useState<HAHistoryPoint[]>([]);
-  const [error, setError] = useState(false);
+  const { points, error } = useHistory(card.entityId, period, { demo: demoMode, enabled: visible });
   const [targetTemp, setTargetTemp] = useState(20);
   const [hvacMode, setHvacMode] = useState('off');
-
-  // Fetch history when visible or period changes
-  useEffect(() => {
-    if (!visible) return;
-
-    if (demoMode) {
-      setPoints(generateDemoHistory(period));
-      setError(false);
-      return;
-    }
-
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const data = await fetchHistory(card.entityId, period);
-        if (!cancelled) { setPoints(data); setError(false); }
-      } catch {
-        if (!cancelled) setError(true);
-      }
-    };
-    load();
-    return () => { cancelled = true; };
-  }, [card.entityId, period, visible, demoMode]);
 
   // Sync climate state
   useEffect(() => {

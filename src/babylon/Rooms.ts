@@ -235,6 +235,10 @@ function lightsOf(entry: LightMeshEntry): PointLight[] {
  */
 export function confineLightsToRooms(map: RoomMap, meshMap: MeshMap): void {
   if (map.rooms.length === 0) return;
+  // Candles are lit by the lamps like furniture, so they belong to a room as well
+  const candles = Object.values(meshMap).flatMap(({ candle }) =>
+    candle ? [{ meshes: [candle.body, candle.wick], room: roomAt(map, candle.body.position.x, candle.body.position.z) }] : [],
+  );
   for (const entry of Object.values(meshMap)) {
     const shadowLight = entry.shadowGen?.getLight();
     for (const light of lightsOf(entry)) {
@@ -247,6 +251,9 @@ export function confineLightsToRooms(map: RoomMap, meshMap: MeshMap): void {
       const excluded: AbstractMesh[] = [];
       for (const [mesh, rooms] of map.meshRooms) {
         if (!rooms.some((r) => reach.has(r))) excluded.push(mesh);
+      }
+      for (const candle of candles) {
+        if (candle.room !== -1 && !reach.has(candle.room)) excluded.push(...candle.meshes);
       }
       light.excludedMeshes = excluded;
     }

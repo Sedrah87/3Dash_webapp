@@ -26,6 +26,7 @@ import {
 } from '../../babylon/DisplayMeshFactory';
 import { getConfig, updateConfig, getModelBlob } from '../../services/configApi';
 import { storageKey } from '../../services/serverApi';
+import { CANDLE_LIGHT, CANDLE_WARMTH, candleFlickers } from '../../babylon/Candle';
 import { COMPACT, IN_CARD, openMoreInfo } from '../../services/compactMode';
 import { getEntityCache, setEntityCache } from '../../services/entityCache';
 import type { HAEntityOption } from '../../components/EntityPicker';
@@ -66,6 +67,9 @@ const NO_LIGHTS: LightConfig[] = [];
 const NO_DEVICES: DeviceConfig[] = [];
 
 if (COMPACT) keepPlanReadable();
+
+/** The compact view draws few frames, and some people ask their device for less motion. */
+const animateCandles = !COMPACT && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export default function Dashboard() {
   const { demoMode } = useDemoMode();
@@ -571,6 +575,7 @@ export default function Dashboard() {
           pl.setEnabled(false);
         }
         mat.emissiveColor = new Color3(0, 0, 0);
+        entry.candle?.setLit(null);
         setLampShadeGlow(modelMeshesRef.current, entityId, null);
         updateLightsOnCount();
         return;
@@ -584,7 +589,7 @@ export default function Dashboard() {
       // Strip sub-lights share the total intensity; single lights get full intensity
       const perLightIntensity = isStrip
         ? (haBrightness * 0.8 * multiplier) / allLights.length
-        : haBrightness * 0.8 * multiplier;
+        : haBrightness * 0.8 * multiplier * (entry.candle ? CANDLE_LIGHT : 1);
 
       // Determine color: remote mode > HA rgb_color > HA color_temp > config warmth > default warm white
       let col = new Color3(1, 0.9, 0.7);
@@ -612,8 +617,8 @@ export default function Dashboard() {
         } else if (attrs.color_temp_kelvin || attrs.color_temp) {
           const rgb = kelvinToRGB(attrs.color_temp_kelvin ?? miredToKelvin(attrs.color_temp!));
           col = new Color3(rgb.r, rgb.g, rgb.b);
-        } else if (cfg?.warmth) {
-          const rgb = kelvinToRGB(cfg.warmth);
+        } else if (cfg?.warmth || entry.candle) {
+          const rgb = kelvinToRGB(cfg?.warmth ?? CANDLE_WARMTH);
           col = new Color3(rgb.r, rgb.g, rgb.b);
         }
       }
@@ -625,6 +630,9 @@ export default function Dashboard() {
 
       // A dimmed bulb is still brighter than the surfaces it lights, so it never gets dark
       mat.emissiveColor = col.scale(0.6 + 0.4 * haBrightness);
+      entry.candle?.setLit({
+        color: mat.emissiveColor, intensity: perLightIntensity, light: entry.light, flicker: candleFlickers(state),
+      });
       setLampShadeGlow(modelMeshesRef.current, entityId, col.scale(0.35 + 0.65 * haBrightness));
 
       updateLightsOnCount();
@@ -863,6 +871,7 @@ export default function Dashboard() {
           const canShadow = shadowCount < MAX_POINT_SHADOWS;
           const entry = createLightMesh(ctx.scene, cfg, cfg.entityId, {
             withPointLight: true,
+            animateCandles,
             shadowCasters: canShadow ? [...result.shadowCasters, ...ceilings] : undefined,
             shadowResolution: getSetting('render').pointShadowRes,
           });
@@ -1400,6 +1409,7 @@ export default function Dashboard() {
       const canShadow = shadowCount < MAX_POINT_SHADOWS;
       const entry = createLightMesh(ctx.scene, cfg, cfg.entityId, {
         withPointLight: true,
+        animateCandles,
         shadowCasters: canShadow ? casters : undefined,
         stripConfig,
         singleRange,

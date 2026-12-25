@@ -30,6 +30,7 @@ const TYPE_ICONS: Record<string, string> = {
 const SHAPE_ICONS: Record<string, string> = {
   sphere: '\u25CF',
   cube: '\u25A0',
+  candle: '\u{1F56F}\uFE0F',
 };
 
 interface Props {

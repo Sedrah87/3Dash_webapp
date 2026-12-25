@@ -1,7 +1,11 @@
 import { useState, useEffect, useCallback, forwardRef, useImperativeHandle } from 'react';
-import type { LightConfig, LightType, LightPosition, LightPart, HitboxConfig } from '../types';
+import type { LightConfig, LightShape, LightType, LightPosition, LightPart, HitboxConfig } from '../types';
 import { FormPanel, AccordionSection } from './FormPanel';
 import EntityPicker, { type HAEntityOption } from './EntityPicker';
+import { CANDLE_DIAMETER, CANDLE_HEIGHT, CANDLE_WARMTH } from '../babylon/Candle';
+
+/** Lights with such a name start as a candle when they are added. */
+const CANDLE_NAME = /kerze|candle/i;
 
 interface PartState {
   shape: 'sphere' | 'cube';
@@ -49,7 +53,7 @@ function partToConfig(p: PartState): LightPart {
 }
 
 export interface PreviewInfo {
-  shape: 'sphere' | 'cube';
+  shape: LightShape;
   size: Record<string, number>;
   parts?: Array<{ shape: 'sphere' | 'cube'; size: Record<string, number>; position: LightPosition }>;
   hitbox?: {
@@ -94,7 +98,7 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
   const [entityId, setEntityId] = useState('');
   const [label, setLabel] = useState('');
   const [type, setType] = useState<LightType>('toggle');
-  const [shape, setShape] = useState<'sphere' | 'cube'>('sphere');
+  const [shape, setShape] = useState<LightShape>('sphere');
   const [diameter, setDiameter] = useState(0.25);
   const [width, setWidth] = useState(0.3);
   const [height, setHeight] = useState(0.3);
@@ -195,7 +199,7 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
     if (!open) return;
     const size: Record<string, number> = shape === 'cube'
       ? { width, height, depth }
-      : { diameter };
+      : shape === 'candle' ? { diameter, height } : { diameter };
     const hitbox = (useCustomHitbox || multiPart)
       ? {
           shape: hbShape,
@@ -224,7 +228,7 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
 
     const size = shape === 'cube'
       ? { width, height, depth }
-      : { diameter };
+      : shape === 'candle' ? { diameter, height } : { diameter };
 
     const hitbox: HitboxConfig | undefined = (useCustomHitbox || multiPart)
       ? {
@@ -270,6 +274,21 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
     [position, onPositionChange],
   );
 
+  const changeShape = useCallback((next: LightShape) => {
+    setShape(next);
+    if (next === shape) return;
+    if (next === 'candle') {
+      setDiameter(CANDLE_DIAMETER);
+      setHeight(CANDLE_HEIGHT);
+      setWarmth(CANDLE_WARMTH);
+      setType((t) => (t === 'toggle' ? 'dimmeable' : t));
+    } else if (shape === 'candle') {
+      setDiameter(0.25);
+      setHeight(0.3);
+      setWarmth(3000);
+    }
+  }, [shape]);
+
   const updatePart = useCallback((idx: number, update: Partial<PartState>) => {
     setParts(prev => prev.map((p, i) => i === idx ? { ...p, ...update } : p));
   }, []);
@@ -312,7 +331,11 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
           <EntityPicker
             value={entityId}
             onChange={setEntityId}
-            onSelect={(e) => { if (!label.trim() && e.friendly_name) setLabel(e.friendly_name); }}
+            onSelect={(e) => {
+              if (!label.trim() && e.friendly_name) setLabel(e.friendly_name);
+              const isCandle = e.entity_id.startsWith('light.') && CANDLE_NAME.test(`${e.entity_id} ${e.friendly_name ?? ''}`);
+              if (!editLight && !multiPart && isCandle) changeShape('candle');
+            }}
             placeholder="light.salon"
             entities={haEntities}
             className="field-input"
@@ -388,7 +411,7 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
       </AccordionSection>
 
       <AccordionSection title="Shape">
-        <div className="field-group">
+        {shape !== 'candle' && <div className="field-group">
           <label className="field-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <input
               type="checkbox"
@@ -398,7 +421,7 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
                 setMultiPart(on);
                 if (on && parts.length === 0) {
                   setParts([{
-                    shape,
+                    shape: shape === 'cube' ? 'cube' : 'sphere',
                     diameter,
                     width,
                     height,
@@ -418,7 +441,7 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
             />
             Multi-part
           </label>
-        </div>
+        </div>}
 
         {multiPart ? (
           <>
@@ -524,14 +547,40 @@ const LightForm = forwardRef<LightFormHandle, Props>(function LightForm({
               <select
                 className="field-select"
                 value={shape}
-                onChange={(e) => setShape(e.target.value as 'sphere' | 'cube')}
+                onChange={(e) => changeShape(e.target.value as LightShape)}
               >
                 <option value="sphere">Sphere</option>
                 <option value="cube">Cube</option>
+                <option value="candle">Candle</option>
               </select>
             </div>
 
-            {shape === 'sphere' ? (
+            {shape === 'candle' ? (
+              <div className="row3">
+                <div className="field-group">
+                  <label className="field-label">Diameter</label>
+                  <input
+                    type="number"
+                    className="field-input"
+                    value={diameter}
+                    step={0.01}
+                    min={0.02}
+                    onChange={(e) => setDiameter(parseFloat(e.target.value) || CANDLE_DIAMETER)}
+                  />
+                </div>
+                <div className="field-group">
+                  <label className="field-label">Height</label>
+                  <input
+                    type="number"
+                    className="field-input"
+                    value={height}
+                    step={0.01}
+                    min={0.02}
+                    onChange={(e) => setHeight(parseFloat(e.target.value) || CANDLE_HEIGHT)}
+                  />
+                </div>
+              </div>
+            ) : shape === 'sphere' ? (
               <div className="field-group">
                 <label className="field-label">Diameter</label>
                 <input

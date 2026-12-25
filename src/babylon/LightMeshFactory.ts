@@ -10,6 +10,7 @@ import {
   type AbstractMesh,
 } from '@babylonjs/core';
 import type { LightConfig, LightPart, LightSize } from '../types';
+import { candleSize, createCandle, type Candle } from './Candle';
 
 export interface LightMeshEntry {
   bulb: Mesh;
@@ -26,6 +27,8 @@ export interface LightMeshEntry {
   /** Custom hitbox mesh for click detection. Invisible by default, shown when editing. */
   hitboxMesh?: Mesh;
   hitboxMat?: StandardMaterial;
+  /** Set for lights with the shape `candle`. `bulb` is then the wax body, `mat` colors the flame. */
+  candle?: Candle;
 }
 
 export type MeshMap = Record<string, LightMeshEntry>;
@@ -48,10 +51,14 @@ export interface CreateLightMeshOptions {
   stripConfig?: StripConfig;
   singleRange?: number;
   shadowResolution?: number;
+  /** Let candles flicker. */
+  animateCandles?: boolean;
 }
 
 /** Minimum ratio between longest and shortest cube dimension to be treated as a strip. */
 const STRIP_RATIO = 3;
+/** Candles are thin: the area that reacts to a tap is at least this wide and high. */
+const MIN_CANDLE_HITBOX = 0.25;
 
 /**
  * Create a light mesh (sphere or cube) with optional PointLight(s) and shadow generator.
@@ -63,7 +70,7 @@ export function createLightMesh(
   id: string,
   options: CreateLightMeshOptions = {},
 ): LightMeshEntry {
-  const { withPointLight = false, shadowCasters, stripConfig, singleRange, shadowResolution } = options;
+  const { withPointLight = false, shadowCasters, stripConfig, singleRange, shadowResolution, animateCandles = false } = options;
   const sc = stripConfig ?? DEFAULT_STRIP_CONFIG;
   const pos = new Vector3(cfg.position.x, cfg.position.y, cfg.position.z);
 
@@ -81,6 +88,7 @@ export function createLightMesh(
   const extraBulbs: Mesh[] = [];
 
   let bulb: Mesh;
+  let candle: Candle | undefined;
   if (hasParts) {
     // Multi-part: create one mesh per part, all sharing the same material
     const parts = cfg.parts!;
@@ -91,6 +99,17 @@ export function createLightMesh(
     // All parts non-pickable when multi-part (hitbox handles clicks)
     bulb.isPickable = false;
     for (const eb of extraBulbs) eb.isPickable = false;
+  } else if (cfg.shape === 'candle') {
+    candle = createCandle(scene, id, pos, cfg.size, mat, animateCandles);
+    bulb = candle.body;
+    extraBulbs.push(candle.wick, candle.flame);
+    for (const mesh of [bulb, ...extraBulbs]) {
+      mesh.metadata = { entityId: cfg.entityId };
+      mesh.applyFog = false;
+      mesh.isPickable = false; // the hitbox handles clicks
+    }
+    // The dashboard lights it with the state from Home Assistant, the editor always shows the flame
+    candle.setLit(withPointLight ? null : { color: new Color3(1, 0.75, 0.4), intensity: 0, flicker: true });
   } else {
     const shape = cfg.shape || 'sphere';
     const sz = cfg.size || {};
@@ -122,7 +141,13 @@ export function createLightMesh(
     // Detect strip shape: cube with one dimension >= STRIP_RATIO × the smallest
     const isStrip = !hasParts && singleShape === 'cube' && detectStrip(singleSz);
 
-    if (isStrip) {
+    if (candle) {
+      // No shadows: their share of the video memory is better spent on lamps
+      pointLight = new PointLight(`pl_${id}`, candle.lightPosition, scene);
+      pointLight.intensity = 0;
+      pointLight.setEnabled(false);
+      pointLight.range = candle.lightRange;
+    } else if (isStrip) {
       // Create multiple sub-lights along the strip
       const stripInfo = getStripAxis(singleSz);
       const count = Math.max(2, Math.min(sc.maxLights, Math.ceil(stripInfo.length / sc.spacing)));
@@ -179,7 +204,7 @@ export function createLightMesh(
   // Create custom hitbox mesh if configured (or auto-create for multi-part)
   let hitboxMesh: Mesh | undefined;
   let hitboxMat: StandardMaterial | undefined;
-  const needsHitbox = cfg.hitbox || hasParts;
+  const needsHitbox = cfg.hitbox || hasParts || candle;
   if (needsHitbox) {
     if (cfg.hitbox) {
       const hbShape = cfg.hitbox.shape;
@@ -199,6 +224,12 @@ export function createLightMesh(
         ? new Vector3(cfg.hitbox.position.x, cfg.hitbox.position.y, cfg.hitbox.position.z)
         : pos.clone();
       hitboxMesh.position = hbPos;
+    } else if (candle) {
+      const { diameter, height } = candleSize(cfg.size);
+      const hbHeight = Math.max(height + diameter, MIN_CANDLE_HITBOX);
+      const hbWidth = Math.max(diameter, MIN_CANDLE_HITBOX);
+      hitboxMesh = MeshBuilder.CreateBox(`hitbox_${id}`, { width: hbWidth, height: hbHeight, depth: hbWidth }, scene);
+      hitboxMesh.position = pos.add(new Vector3(0, hbHeight / 2, 0));
     } else {
       // Auto-create bounding-box hitbox for multi-part lights
       const bounds = computePartsBounds(cfg.parts!);
@@ -224,7 +255,7 @@ export function createLightMesh(
     bulb.isPickable = false;
   }
 
-  return { bulb, extraBulbs, mat, light: pointLight, stripLights, partLights, shadowGen, hitboxMesh, hitboxMat };
+  return { bulb, extraBulbs, mat, light: pointLight, stripLights, partLights, shadowGen, hitboxMesh, hitboxMat, candle };
 }
 
 /** Positions of parts at least PART_DISTANCE apart (max. MAX_PART_LIGHTS). */
@@ -340,6 +371,7 @@ export function removeLightMesh(meshMap: MeshMap, entityId: string): void {
   const entry = meshMap[entityId];
   if (!entry) return;
   entry.shadowGen?.dispose();
+  entry.candle?.dispose();
   // Dispose strip sub-lights (skip index 0 if it's also entry.light — disposed below)
   for (let i = 0; i < entry.stripLights.length; i++) {
     const sl = entry.stripLights[i];

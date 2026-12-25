@@ -144,7 +144,7 @@ export async function loadModel(
 const CARTOON_MAT_NAME = 'cartoon_white';
 
 /** Babylon's default is 4, including sky and sun. Uniform blocks are off (SceneManager), so more are fine. */
-const MAX_LIGHTS = 48;
+export const MAX_LIGHTS = 48;
 
 function getOrCreateCartoonMaterial(scene: Scene): StandardMaterial {
   const existing = scene.getMaterialByName(CARTOON_MAT_NAME);

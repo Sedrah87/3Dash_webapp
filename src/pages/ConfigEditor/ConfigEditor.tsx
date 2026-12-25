@@ -22,6 +22,7 @@ import { createScene, type SceneContext } from '../../babylon/SceneManager';
 import { loadModel } from '../../babylon/ModelLoader';
 import { createEdgeOutline } from '../../babylon/EdgeOutline';
 import { removeLightMesh, rebuildAllMeshes, type MeshMap } from '../../babylon/LightMeshFactory';
+import { createCandleBody } from '../../babylon/Candle';
 import {
   createDisplayMesh,
   removeDisplayMesh,
@@ -309,6 +310,8 @@ export default function ConfigEditor() {
             height: sz.height ?? 0.3,
             depth: sz.depth ?? 0.3,
           }, scene);
+        } else if (sh === 'candle') {
+          m = createCandleBody(scene, name, sz);
         } else {
           m = MeshBuilder.CreateSphere(name, {
             diameter: sz.diameter ?? 0.25,
@@ -564,7 +567,7 @@ export default function ConfigEditor() {
 
       if (placingModeRef.current) {
         // Re-pick excluding preview meshes so we hit the model surface
-        const placePick = ctx.scene.pick(evt.offsetX, evt.offsetY, (m) => !m.metadata?.previewTarget);
+        const placePick = ctx.scene.pick(evt.offsetX, evt.offsetY, (m) => !m.metadata?.previewTarget && !m.name.startsWith('hitbox_'));
         if (!placePick.hit || !placePick.pickedPoint) return;
         posUndoStackRef.current.push({ ...positionRef.current });
         const p = placePick.pickedPoint;
@@ -593,10 +596,11 @@ export default function ConfigEditor() {
           setPosition(newPos);
           positionRef.current = newPos;
         } else {
-          // Light placing mode: offset Y slightly
+          // Light placing mode: offset Y slightly, but a candle stands on the surface
+          const lift = panelOpenRef.current && previewInfoRef.current.shape === 'candle' ? 0 : 0.2;
           const newPos: LightPosition = {
             x: parseFloat(p.x.toFixed(3)),
-            y: parseFloat((p.y + 0.2).toFixed(3)),
+            y: parseFloat((p.y + lift).toFixed(3)),
             z: parseFloat(p.z.toFixed(3)),
           };
           setPosition(newPos);

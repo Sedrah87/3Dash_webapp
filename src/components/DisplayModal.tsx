@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import type { DisplayConfig, HAState, HAHistoryPoint } from '../types';
-import { fetchHistory, generateDemoHistory } from '../services/haHistoryApi';
+import type { DisplayConfig, HAState } from '../types';
+import { useHistory } from '../services/useHistory';
 import { useDemoMode } from '../contexts/DemoModeContext';
 import LucideIcon from './SidePanel/cards/LucideIcon';
 import './SidePanel/cards/IndicatorModal.css';
@@ -66,27 +66,7 @@ function SensorGraph({ entityId, label, unit, precision }: {
 }) {
   const { demoMode } = useDemoMode();
   const [period, setPeriod] = useState<string>('24h');
-  const [points, setPoints] = useState<HAHistoryPoint[]>([]);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    if (demoMode) {
-      setPoints(generateDemoHistory(period));
-      setError(false);
-      return;
-    }
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const data = await fetchHistory(entityId, period);
-        if (!cancelled) { setPoints(data); setError(false); }
-      } catch {
-        if (!cancelled) setError(true);
-      }
-    };
-    load();
-    return () => { cancelled = true; };
-  }, [entityId, period, demoMode]);
+  const { points, error } = useHistory(entityId, period, { demo: demoMode });
 
   const numericPoints = points
     .map(p => ({ value: parseFloat(p.state), time: new Date(p.last_changed).getTime() }))

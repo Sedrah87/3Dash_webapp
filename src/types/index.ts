@@ -36,11 +36,14 @@ export interface HitboxConfig {
   position?: LightPosition;
 }
 
+/** A `candle` stands on its position; its size is `diameter` and `height`. */
+export type LightShape = 'sphere' | 'cube' | 'candle';
+
 export interface LightConfig {
   entityId: string;
   label: string;
   type: LightType;
-  shape?: 'sphere' | 'cube';
+  shape?: LightShape;
   size?: LightSize;
   position: LightPosition;
   /** Base color temperature in Kelvin (2000-6500). Used as default color for toggle/dimmeable lights. */

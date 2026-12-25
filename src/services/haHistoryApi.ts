@@ -1,9 +1,10 @@
 import type { HAHistoryPoint } from '../types';
-import { getActiveHAConnection } from './haWebSocket';
+import { waitForHAConnection } from './haWebSocket';
 
 // Simple in-memory cache: key -> { data, timestamp }
 const cache = new Map<string, { data: HAHistoryPoint[]; ts: number }>();
 const CACHE_TTL = 60_000; // 60s
+const CONNECT_TIMEOUT = 30_000;
 
 function parsePeriod(period: string): number {
   const match = period.match(/^(\d+)(h|d|w)$/);
@@ -21,8 +22,7 @@ export async function fetchHistory(entityId: string, period: string): Promise<HA
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.ts < CACHE_TTL) return cached.data;
 
-  const conn = getActiveHAConnection();
-  if (!conn?.isConnected) throw new Error('HA not connected');
+  const conn = await waitForHAConnection(CONNECT_TIMEOUT);
 
   const startTime = new Date(Date.now() - parsePeriod(period)).toISOString();
   const endTime = new Date().toISOString();

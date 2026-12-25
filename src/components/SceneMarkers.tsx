@@ -25,7 +25,7 @@ interface Props {
   onDetails?: (entityId: string, label: string) => void;
 }
 
-interface Marker { key: string; entityId: string; label: string; point: Vector3; device?: DeviceConfig }
+interface Marker { key: string; entityId: string; label: string; point: Vector3; icon?: string; device?: DeviceConfig }
 
 const toVector = (p: { x: number; y: number; z: number }) => new Vector3(p.x, p.y, p.z);
 
@@ -40,7 +40,7 @@ export default function SceneMarkers({ ctx, lights, devices, states, follow, onE
     ...(lights ?? []).flatMap((light) => {
       const spots = light.parts?.length ? separateParts(light.parts) : [];
       const points = spots.length > 1 ? spots : [toVector(light.position)];
-      return points.map((point, i) => ({ key: `${light.entityId}_${i}`, entityId: light.entityId, label: light.label, point }));
+      return points.map((point, i) => ({ key: `${light.entityId}_${i}`, entityId: light.entityId, label: light.label, point, icon: light.shape === 'candle' ? 'Flame' : 'Lightbulb' }));
     }),
     ...devices.map((device) => ({ key: device.id, entityId: device.entityId, label: device.label, point: toVector(device.position), device })),
   ], [lights, devices]);
@@ -107,7 +107,7 @@ export default function SceneMarkers({ ctx, lights, devices, states, follow, onE
         const missing = !onEdit && isMissing(state);
         const rgb = !device || entityId.startsWith('light.') ? state?.attributes?.rgb_color as number[] | undefined : undefined;
         const waiting = pending[key] !== undefined && pending[key] === state?.state;
-        const icon = device ? deviceIcon(device) : 'Lightbulb';
+        const icon = device ? deviceIcon(device) : marker.icon ?? 'Lightbulb';
         const value = !device ? null
           : onEdit ? (showsValue(device) || device.valueEntityId ? label : null)
           : deviceValue(device, states);

@@ -15,6 +15,7 @@ This is a fork of [kdcius/3Dash_webapp](https://github.com/kdcius/3Dash_webapp).
 
 - **3D floorplan**: load a `.glb` model and move around in it
 - **Lights**: switch, dim and color lights in the scene (on/off, dimmable, warm/cold, RGB, RGBW and IR remote)
+- **Candles**: a light with the shape *Candle* gets a moving flame and a flickering light
 - **Wall displays**: show sensor values on surfaces inside the model. A display hides while its sensors are unknown or unavailable, unless *Show without value* is on
 - **Network tubes**: animated tubes for network throughput
 - **Sun and weather**: the sun follows your location, with optional rain, snow and clouds

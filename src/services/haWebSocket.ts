@@ -22,8 +22,37 @@ export interface HALike {
 
 /** Module-level reference to the active HA connection (set by Dashboard). */
 let activeConnection: HALike | null = null;
-export function setActiveHAConnection(conn: HALike | null) { activeConnection = conn; }
+export function setActiveHAConnection(conn: HALike | null) {
+  activeConnection = conn;
+  if (conn?.isConnected) notifyReady();
+}
 export function getActiveHAConnection(): HALike | null { return activeConnection; }
+
+const readyWaiters = new Set<() => void>();
+function notifyReady() {
+  for (const waiter of [...readyWaiters]) waiter();
+}
+
+/**
+ * The active connection once Home Assistant has accepted it. The dashboard connects only after
+ * the model has loaded, so parts of the page that are drawn earlier have to wait for it.
+ */
+export function waitForHAConnection(timeoutMs: number): Promise<HALike> {
+  return new Promise((resolve, reject) => {
+    const check = () => {
+      if (!activeConnection?.isConnected) return;
+      clearTimeout(timer);
+      readyWaiters.delete(check);
+      resolve(activeConnection);
+    };
+    const timer = setTimeout(() => {
+      readyWaiters.delete(check);
+      reject(new Error('HA not connected'));
+    }, timeoutMs);
+    readyWaiters.add(check);
+    check();
+  });
+}
 
 export interface HAConnectOptions {
   url: string;
@@ -80,6 +109,8 @@ export class HAConnection {
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private pongTimer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
+  /** Home Assistant accepted the login on the current socket. */
+  private authenticated = false;
   private pendingResults = new Map<number, { resolve: (value?: unknown) => void; reject: (err: Error) => void }>();
 
   constructor(options: HAConnectOptions, callbacks: HACallbacks) {
@@ -89,6 +120,7 @@ export class HAConnection {
 
   connect(): void {
     if (this.disposed) return;
+    this.authenticated = false;
     this.callbacks.onStatusChanged?.('connecting');
 
     const { url, port } = this.options;
@@ -115,6 +147,8 @@ export class HAConnection {
         this.send({ id: this.msgId++, type: 'get_states' });
         // Start pinging so a silently-dropped (zombie) socket is detected
         this.startHeartbeat();
+        this.authenticated = true;
+        notifyReady();
         return;
       }
 
@@ -227,7 +261,7 @@ export class HAConnection {
   }
 
   get isConnected(): boolean {
-    return this.ws?.readyState === WebSocket.OPEN;
+    return this.authenticated && this.ws?.readyState === WebSocket.OPEN;
   }
 
   dispose(): void {

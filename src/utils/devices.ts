@@ -37,8 +37,8 @@ export const showsValue = (device: Pick<DeviceConfig, 'entityId' | 'showValue'>)
   device.showValue ?? ['sensor', 'number', 'input_number'].includes(domainOf(device.entityId));
 
 /** Icon name, or undefined for a plain value. */
-export function deviceIcon(device: Pick<DeviceConfig, 'entityId' | 'icon' | 'showValue'>): string | undefined {
-  return device.icon ?? ICONS[domainOf(device.entityId)] ?? (showsValue(device) ? undefined : 'CircleDot');
+export function deviceIcon(device: Pick<DeviceConfig, 'entityId' | 'icon' | 'showValue' | 'opening'>): string | undefined {
+  return device.icon ?? (device.opening ? 'DoorOpen' : undefined) ?? ICONS[domainOf(device.entityId)] ?? (showsValue(device) ? undefined : 'CircleDot');
 }
 
 const NO_VALUE = new Set(['unknown', 'unavailable', 'none', '']);

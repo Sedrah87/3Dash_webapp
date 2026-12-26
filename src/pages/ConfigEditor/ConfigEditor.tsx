@@ -21,6 +21,7 @@ import {
 } from '@babylonjs/core';
 import { createScene, type SceneContext } from '../../babylon/SceneManager';
 import { loadModel } from '../../babylon/ModelLoader';
+import { listLeaves, resetLeaf, setLeafOpen } from '../../babylon/Leaves';
 import { createEdgeOutline } from '../../babylon/EdgeOutline';
 import { removeLightMesh, rebuildAllMeshes, type MeshMap } from '../../babylon/LightMeshFactory';
 import { createCandleBody, isCandleShape } from '../../babylon/Candle';
@@ -52,7 +53,7 @@ import TubeForm, { type TubePreviewInfo } from '../../components/TubeForm';
 import { createTubeMeshes, removeTubeMeshes, disposeAllTubes, renderMockupLabels, type TubeMap } from '../../babylon/TubeMeshFactory';
 import GuidedTour from '../../components/GuidedTour/GuidedTour';
 import { editorTourSteps } from '../../components/GuidedTour/tourSteps';
-import type { LightConfig, LightGroup, DisplayConfig, ShadowWallConfig, DeviceConfig, TubeConfig, LightPosition, HAState } from '../../types';
+import type { LightConfig, LightGroup, DisplayConfig, ShadowWallConfig, DeviceConfig, OpeningConfig, TubeConfig, LightPosition, HAState } from '../../types';
 import './ConfigEditor.css';
 
 const NO_STATES: Record<string, HAState> = {};
@@ -903,17 +904,27 @@ export default function ConfigEditor() {
     [panelOpen, position, updatePreviewMesh],
   );
 
+  // All forms share one position: a second open form would save the first one's item in its place
+  const otherFormOpen = useCallback((own: { current: boolean }): boolean => {
+    const open = [panelOpenRef, displayPanelOpenRef, wallPanelOpenRef, devicePanelOpenRef, tubePanelOpenRef]
+      .some((ref) => ref !== own && ref.current);
+    if (open) showToast('Save or cancel the open form first');
+    return open;
+  }, [showToast]);
+
   // Open panel for new light
   const handleAddLight = useCallback(() => {
+    if (otherFormOpen(panelOpenRef)) return;
     setEditIdx(null);
     setPosition({ x: 0, y: 2.5, z: 0 });
     posUndoStackRef.current = [];
     setPanelOpen(true);
-  }, []);
+  }, [otherFormOpen]);
 
   // Edit existing light
   const handleEditLight = useCallback(
     (idx: number) => {
+      if (otherFormOpen(panelOpenRef)) return;
       // Hide any previously visible hitbox
       for (const entry of Object.values(meshMapRef.current)) {
         if (entry.hitboxMesh) entry.hitboxMesh.visibility = 0;
@@ -929,7 +940,7 @@ export default function ConfigEditor() {
       posUndoStackRef.current = [];
       setPanelOpen(true);
     },
-    [lights],
+    [lights, otherFormOpen],
   );
 
   // Ref so Babylon callbacks can call handleEditLight
@@ -1124,15 +1135,17 @@ export default function ConfigEditor() {
   // --- Display handlers ---
 
   const handleAddDisplay = useCallback(() => {
+    if (otherFormOpen(displayPanelOpenRef)) return;
     setDisplayEditIdx(null);
     setPosition({ x: 0, y: 1.5, z: 0 });
     setDisplayNormal({ x: 0, y: 0, z: 1 });
     posUndoStackRef.current = [];
     setDisplayPanelOpen(true);
-  }, []);
+  }, [otherFormOpen]);
 
   const handleEditDisplay = useCallback(
     (idx: number) => {
+      if (otherFormOpen(displayPanelOpenRef)) return;
       const cfg = displays[idx];
       setDisplayEditIdx(idx);
       setPosition(cfg.position);
@@ -1143,7 +1156,7 @@ export default function ConfigEditor() {
       const entry = displayMeshMapRef.current[cfg.id];
       if (entry) showDisplayOutline(entry.plane);
     },
-    [displays, showDisplayOutline],
+    [displays, showDisplayOutline, otherFormOpen],
   );
 
   const handleEditDisplayRef = useRef(handleEditDisplay);
@@ -1372,7 +1385,7 @@ export default function ConfigEditor() {
   }, [showToast]);
 
   const openDevicePanel = (idx: number | null) => {
-    if (panelOpen || displayPanelOpen || wallPanelOpen || tubePanelOpen) return;
+    if (otherFormOpen(devicePanelOpenRef)) return;
     const target = homeTargetRef.current;
     setDeviceEditIdx(idx);
     setPosition(idx !== null ? devices[idx].position : { x: target?.x ?? 0, y: 1, z: target?.z ?? 0 });
@@ -1380,12 +1393,27 @@ export default function ConfigEditor() {
     setDevicePanelOpen(true);
   };
 
+  // Doors and windows: the form shows its leaf open or closed in the model
+  const previewLeafRef = useRef<string | null>(null);
+  const previewOpening = useCallback((opening: OpeningConfig | undefined, open: boolean) => {
+    const scene = sceneCtxRef.current?.scene;
+    if (!scene) return;
+    if (previewLeafRef.current && previewLeafRef.current !== opening?.leaf) resetLeaf(scene, previewLeafRef.current);
+    previewLeafRef.current = opening?.leaf ?? null;
+    if (opening) setLeafOpen(scene, opening, open, { animate: true });
+  }, []);
+  const leaves = useMemo(
+    () => (devicePanelOpen && modelReady && sceneCtxRef.current ? listLeaves(sceneCtxRef.current.scene, position) : []),
+    [devicePanelOpen, modelReady, position],
+  );
+
   const handleCloseDevicePanel = useCallback(() => {
     setDevicePanelOpen(false);
+    previewOpening(undefined, false);
     clearPreview();
     exitPlacingMode();
     setDeviceEditIdx(null);
-  }, [clearPreview, exitPlacingMode]);
+  }, [clearPreview, exitPlacingMode, previewOpening]);
   const handleCloseDevicePanelRef = useRef(handleCloseDevicePanel);
   handleCloseDevicePanelRef.current = handleCloseDevicePanel;
 
@@ -1445,21 +1473,23 @@ export default function ConfigEditor() {
   // --- Shadow wall handlers ---
 
   const handleAddWall = useCallback(() => {
+    if (otherFormOpen(wallPanelOpenRef)) return;
     setWallEditIdx(null);
     setPosition({ x: 0, y: 2.6, z: 0 });
     posUndoStackRef.current = [];
     setWallPanelOpen(true);
-  }, []);
+  }, [otherFormOpen]);
 
   const handleEditWall = useCallback(
     (idx: number) => {
+      if (otherFormOpen(wallPanelOpenRef)) return;
       const cfg = shadowWalls[idx];
       setWallEditIdx(idx);
       setPosition(cfg.position);
       posUndoStackRef.current = [];
       setWallPanelOpen(true);
     },
-    [shadowWalls],
+    [shadowWalls, otherFormOpen],
   );
 
   const handleDeleteWall = useCallback(
@@ -1567,21 +1597,23 @@ export default function ConfigEditor() {
   // ── Tube handlers ──────────────────────────────────────────────
 
   const handleAddTube = useCallback(() => {
+    if (otherFormOpen(tubePanelOpenRef)) return;
     setTubeEditIdx(null);
     setPosition({ x: 0, y: 0, z: 0 });
     posUndoStackRef.current = [];
     setTubePanelOpen(true);
-  }, []);
+  }, [otherFormOpen]);
 
   const handleEditTube = useCallback(
     (idx: number) => {
+      if (otherFormOpen(tubePanelOpenRef)) return;
       const cfg = tubes[idx];
       setTubeEditIdx(idx);
       setPosition({ x: cfg.endX, y: 0, z: cfg.endZ });
       posUndoStackRef.current = [];
       setTubePanelOpen(true);
     },
-    [tubes],
+    [tubes, otherFormOpen],
   );
 
   const handleEditTubeRef = useRef(handleEditTube);
@@ -2075,6 +2107,8 @@ export default function ConfigEditor() {
           placingMode={placingMode}
           haEntities={haEntities}
           areas={areas}
+          leaves={leaves}
+          onOpeningPreview={previewOpening}
         />
 
         <ShadowWallForm

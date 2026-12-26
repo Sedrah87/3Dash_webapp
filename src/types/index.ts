@@ -95,6 +95,23 @@ export interface DeviceConfig {
   tap?: DeviceTap;
   /** Home Assistant area to clean with tap `room`. */
   area?: string;
+  /** Door leaf or window sash that opens and closes with this entity. */
+  opening?: OpeningConfig;
+}
+
+export interface OpeningConfig {
+  /** Name of the part in the model, e.g. `Door Slab.008`. */
+  leaf: string;
+  /** Degrees between open and closed. Default 90. */
+  angle?: number;
+  /** Hinges on the other side than the model suggests. */
+  swapHinge?: boolean;
+  /** Turn the other way. */
+  reverse?: boolean;
+  /** The model shows this leaf open instead of closed. */
+  modelOpen?: boolean;
+  /** No button in the model, only the moving leaf. */
+  hideButton?: boolean;
 }
 
 // --- Shadow Walls (invisible roof / sun blockers) ---

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import type { DeviceConfig, DeviceTap, LightPosition } from '../types';
+import type { DeviceConfig, DeviceTap, LightPosition, OpeningConfig } from '../types';
 import { generateUUID } from '../utils/uuid';
 import { deviceIcon, showsValue, tapChoices } from '../utils/devices';
 import { FormPanel, AccordionSection } from './FormPanel';
@@ -27,10 +27,14 @@ interface Props {
   haEntities: HAEntityOption[];
   /** Home Assistant areas, in the shape the picker expects. */
   areas: HAEntityOption[];
+  /** Door leaves and window sashes in the model, the closest to the position first. */
+  leaves: { name: string; distance: number }[];
+  /** Show the chosen leaf open or closed in the model. */
+  onOpeningPreview: (opening: OpeningConfig | undefined, open: boolean) => void;
 }
 
 export default function DeviceForm({
-  open, editDevice, position, onPositionChange, onSave, onClose, onEnterPlacingMode, onExitPlacingMode, placingMode, haEntities, areas,
+  open, editDevice, position, onPositionChange, onSave, onClose, onEnterPlacingMode, onExitPlacingMode, placingMode, haEntities, areas, leaves, onOpeningPreview,
 }: Props) {
   const [entityId, setEntityId] = useState('');
   const [label, setLabel] = useState('');
@@ -39,6 +43,8 @@ export default function DeviceForm({
   const [valueEntityId, setValueEntityId] = useState('');
   const [tap, setTap] = useState<DeviceTap | undefined>();
   const [area, setArea] = useState('');
+  const [opening, setOpening] = useState<OpeningConfig | undefined>();
+  const [previewOpen, setPreviewOpen] = useState(true);
 
   useEffect(() => {
     if (!open) return;
@@ -49,12 +55,20 @@ export default function DeviceForm({
     setValueEntityId(editDevice?.valueEntityId ?? '');
     setTap(editDevice?.tap);
     setArea(editDevice?.area ?? '');
+    setOpening(editDevice?.opening);
+    setPreviewOpen(true);
   }, [open, editDevice]);
+
+  useEffect(() => {
+    if (open) onOpeningPreview(opening, previewOpen);
+  }, [open, opening, previewOpen, onOpeningPreview]);
+
+  const changeOpening = (change: Partial<OpeningConfig>) => setOpening((o) => (o ? { ...o, ...change } : o));
 
   const id = entityId.trim();
   const choices = tapChoices(id);
   const currentTap = tap && choices.includes(tap) ? tap : choices[0];
-  const automatic = deviceIcon({ entityId: id, showValue });
+  const automatic = deviceIcon({ entityId: id, showValue, opening });
 
   const handleSave = () => {
     if (!/^[a-z0-9_]+\.[a-z0-9_]+$/.test(id)) { alert('Choose an entity first.'); return; }
@@ -69,6 +83,7 @@ export default function DeviceForm({
       ...(valueEntityId.trim() ? { valueEntityId: valueEntityId.trim() } : {}),
       ...(currentTap !== choices[0] ? { tap: currentTap } : {}),
       ...(currentTap === 'room' ? { area: area.trim() } : {}),
+      ...(opening ? { opening } : {}),
     });
   };
 
@@ -137,6 +152,49 @@ export default function DeviceForm({
             </button>
           ))}
         </div>
+      </AccordionSection>
+
+      <AccordionSection title="Door / window" defaultOpen>
+        <div className="field-group">
+          <label className="field-label">Opens and closes in the model</label>
+          <select
+            className="field-input"
+            aria-label="Door or window"
+            value={opening?.leaf ?? ''}
+            onChange={(e) => {
+              const leaf = e.target.value;
+              setOpening((o) => (leaf ? { ...o, leaf } : undefined));
+            }}
+          >
+            <option value="">Nothing</option>
+            {opening && !leaves.some((l) => l.name === opening.leaf) && <option value={opening.leaf}>{opening.leaf} (not in the model)</option>}
+            {leaves.map((l) => <option key={l.name} value={l.name}>{l.name} ({l.distance.toFixed(1)} m)</option>)}
+          </select>
+        </div>
+        {opening ? (
+          <>
+            <div className="field-group">
+              <label className="field-label">Angle ({opening.angle ?? 90}&deg;)</label>
+              <input type="range" className="pos-slider" aria-label="Angle" min={5} max={180} step={1} value={opening.angle ?? 90} onChange={(e) => changeOpening({ angle: Number(e.target.value) })} />
+            </div>
+            {([
+              ['reverse', 'Turn the other way'],
+              ['swapHinge', 'Hinges on the other side'],
+              ['modelOpen', 'The model shows it open'],
+              ['hideButton', 'No button, only the movement'],
+            ] as const).map(([key, text]) => (
+              <label key={key} className="device-check">
+                <input type="checkbox" checked={!!opening[key]} onChange={(e) => changeOpening({ [key]: e.target.checked || undefined })} />
+                {text}
+              </label>
+            ))}
+            <button type="button" className="btn btn-ghost" onClick={() => setPreviewOpen((o) => !o)}>
+              {previewOpen ? 'Preview: open' : 'Preview: closed'}
+            </button>
+          </>
+        ) : (
+          <div className="device-hint">For contact sensors: place the device on the door or window, then choose the closest part. Parts are found by their name: Door Slab, Sash, T&uuml;rblatt or Fensterfl&uuml;gel.</div>
+        )}
       </AccordionSection>
 
       <AccordionSection title="Position" defaultOpen>

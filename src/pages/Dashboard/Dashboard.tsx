@@ -5,6 +5,7 @@ import { Animation, Camera, Color3, Color4, CubicEase, EasingFunction, ShadowGen
 import { createScene, setupSunShadows, type SceneContext } from '../../babylon/SceneManager';
 import { bindLampShades, lampShadesOf, setLampShadeGlow } from '../../babylon/LampShades';
 import { loadModel, createShadowWalls, setTexturesEnabled, setSketchAppearance } from '../../babylon/ModelLoader';
+import { openState, setLeafOpen } from '../../babylon/Leaves';
 import { createCeilings } from '../../babylon/Ceilings';
 import { findRooms, confineLightsToRooms, type RoomMap } from '../../babylon/Rooms';
 import { createEdgeOutline, type EdgeOutlineControls } from '../../babylon/EdgeOutline';
@@ -69,7 +70,8 @@ const NO_DEVICES: DeviceConfig[] = [];
 if (COMPACT) keepPlanReadable();
 
 /** The compact view draws few frames, and some people ask their device for less motion. */
-const animateCandles = !COMPACT && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const animateCandles = !COMPACT && !reducedMotion;
 
 export default function Dashboard() {
   const { demoMode } = useDemoMode();
@@ -309,6 +311,27 @@ export default function Dashboard() {
     // Re-freeze shadow maps after they were drawn once
     sceneCtxRef.current?.scene.onAfterRenderObservable.addOnce(() => freezePointLightShadows(meshMapRef.current));
   }, []);
+
+  // Doors and windows follow their sensors. The first known state is shown at once, later ones swing.
+  const openingsShownRef = useRef(new Set<string>());
+  useEffect(() => {
+    const ctx = sceneCtxRef.current;
+    if (!sceneReady || !ctx) return;
+    for (const d of configRef.current?.devices ?? []) {
+      const open = d.opening ? openState(markerStates[d.entityId]?.state) : null;
+      if (!d.opening || open === null) continue;
+      setLeafOpen(ctx.scene, d.opening, open, {
+        animate: !reducedMotion && openingsShownRef.current.has(d.id),
+        onMove: () => ctx.wake(),
+        // The lamp shadows are drawn once and kept, so the new position needs new ones
+        onDone: () => { ctx.wake(); freezePointLightShadows(meshMapRef.current); },
+      });
+      openingsShownRef.current.add(d.id);
+    }
+  }, [markerStates, sceneReady]);
+
+  const allDevices = configRef.current?.devices ?? NO_DEVICES;
+  const buttonDevices = useMemo(() => allDevices.filter((d) => !d.opening?.hideButton), [allDevices]);
 
   // Apply perspective mode to the camera
   useEffect(() => {
@@ -1710,7 +1733,7 @@ export default function Dashboard() {
             <SceneMarkers
               ctx={sceneCtxRef.current}
               lights={configRef.current?.lights ?? NO_LIGHTS}
-              devices={configRef.current?.devices ?? NO_DEVICES}
+              devices={buttonDevices}
               states={markerStates}
               onToggleLight={async (entityId) => haRef.current?.callService(entityId.split('.')[0], 'toggle', entityId)}
               onRunDevice={(device) => runDevice(haRef.current, device, markerStates[device.entityId])}
@@ -1765,10 +1788,10 @@ export default function Dashboard() {
       <div className="dashboard">
         <canvas ref={canvasRef} />
 
-        {sceneReady && !!configRef.current?.devices?.length && (
+        {sceneReady && buttonDevices.length > 0 && (
           <SceneMarkers
             ctx={sceneCtxRef.current}
-            devices={configRef.current.devices}
+            devices={buttonDevices}
             states={markerStates}
             follow
             onRunDevice={(device) => runDevice(haRef.current, device, markerStates[device.entityId])}

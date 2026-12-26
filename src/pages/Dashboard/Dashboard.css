@@ -15,12 +15,17 @@
   overflow: visible;
 }
 
-.dashboard > canvas {
+/* The markers are placed in percent of the canvas, so both need the same box */
+.dashboard > canvas,
+.dashboard > .scene-markers {
   position: absolute;
   top: 0;
   left: calc(-1 * var(--panel-size, 0px));
   width: calc(100% + 2 * var(--panel-size, 0px));
   height: 100%;
+}
+
+.dashboard > canvas {
   display: block;
   touch-action: none;
 }
@@ -94,6 +99,27 @@
   display: none;
 }
 
+/* The settings button of the panel is hidden with it: show this one below the tab of the panel */
+@media (min-width: 769px) {
+  .mobile-settings-btn.panel-hidden {
+    display: block;
+    position: absolute;
+    top: calc(50% + 88px);
+    left: 8px;
+    z-index: 2;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface-alpha);
+    color: var(--text);
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+  }
+}
+
 @media (max-width: 768px) {
   .mobile-settings-btn {
     display: block;
@@ -121,7 +147,8 @@
     order: -1; /* canvas on top, panel on bottom */
   }
 
-  .dashboard > canvas {
+  .dashboard > canvas,
+  .dashboard > .scene-markers {
     left: 0;
     top: auto;
     bottom: calc(-1 * var(--panel-size, 0px));

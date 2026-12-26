@@ -30,3 +30,5 @@
 - Editor: only one form can be open at a time. All forms share one position, so opening a lamp while a device was being edited saved the device in the lamp's place.
 - Lamps outside, more than 0.2 m from the nearest floor, light the whole facade with its doors and windows and nothing indoors. Before, they counted as lamps of the nearest room, so the light ended where the wall of the next room began.
 - Compact view: the lamp and device buttons stay on their places when the size of the card changes, for example when a phone is turned. Before, they kept the places of the old size.
+- Full view: device buttons stand on their places in the model while the side panel is open. Before, they were spread over the visible part only, while the model is drawn behind the panel as well, so they floated beside their places. The editor has no such panel and was right.
+- Side panel: a tab on its edge hides and shows it. The model then uses the whole area and a settings button stays. Each device remembers its own state.

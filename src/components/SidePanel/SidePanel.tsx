@@ -1,6 +1,7 @@
-import { useRef, useState, useEffect, useCallback } from 'react';
+import { useRef, useState, useEffect, useCallback, type CSSProperties } from 'react';
 import type { SidePanelConfig, SidePanelCard, HAState, CardLayout } from '../../types';
 import type { HALike } from '../../services/haWebSocket';
+import { ChevronLeft } from 'lucide-react';
 import CardGrid from './CardGrid';
 import './SidePanel.css';
 
@@ -13,6 +14,8 @@ interface Props {
   panelSize: number;
   /** Called while dragging the resize handle. */
   onPanelResize: (size: number) => void;
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
   editMode?: boolean;
   onEditDone?: () => void;
   onLayoutChange?: (layouts: Record<string, CardLayout>) => void;
@@ -26,7 +29,7 @@ interface Props {
 
 const PANEL_PADDING = 24; // 12px each side
 
-export default function SidePanel({ config, ha, cardStates, onSettingsOpen, panelSize, onPanelResize, editMode, onEditDone, onLayoutChange, onSetTemperature, onSetHvacMode, onCardEdit, onCardDelete, onCardAdd, onExitSimulation }: Props) {
+export default function SidePanel({ config, ha, cardStates, onSettingsOpen, panelSize, onPanelResize, collapsed, onToggleCollapsed, editMode, onEditDone, onLayoutChange, onSetTemperature, onSetHvacMode, onCardEdit, onCardDelete, onCardAdd, onExitSimulation }: Props) {
   const innerRef = useRef<HTMLDivElement>(null);
   const gridWidth = panelSize - PANEL_PADDING;
   const [gridHeight, setGridHeight] = useState(200);
@@ -99,7 +102,10 @@ export default function SidePanel({ config, ha, cardStates, onSettingsOpen, pane
   }, [onDragStart]);
 
   return (
-    <div className="side-panel" style={{ width: `${panelSize}px` }}>
+    <div
+      className={`side-panel${collapsed ? ' collapsed' : ''}${config?.cards.length || editMode ? '' : ' empty'}`}
+      style={{ width: collapsed ? 0 : `${panelSize}px`, '--panel-open-size': `${panelSize}px` } as CSSProperties}
+    >
       <div className="side-panel-inner" ref={innerRef}>
         <div className="side-panel-content">
           {config && config.cards.length > 0 && (
@@ -149,6 +155,16 @@ export default function SidePanel({ config, ha, cardStates, onSettingsOpen, pane
       >
         <div className="side-panel-handle-bar" />
       </div>
+      {onToggleCollapsed && !editMode && (
+        <button
+          className="side-panel-toggle"
+          aria-label={collapsed ? 'Show side panel' : 'Hide side panel'}
+          aria-expanded={!collapsed}
+          onClick={onToggleCollapsed}
+        >
+          <ChevronLeft size={16} aria-hidden />
+        </button>
+      )}
     </div>
   );
 }

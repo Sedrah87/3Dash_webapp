@@ -143,9 +143,16 @@ export default function Dashboard() {
     const ratio = mobile ? size / window.innerHeight : size / window.innerWidth;
     updateSettings('misc', { panelRatio: ratio });
   }, []);
+  const [panelHidden, setPanelHidden] = useState(() => getSetting('misc').panelCollapsed);
+  const togglePanel = () => {
+    updateSettings('misc', { panelCollapsed: !panelHidden });
+    setPanelHidden(!panelHidden);
+  };
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [cardStates, setCardStates] = useState<Record<string, HAState>>({});
   const [gridEditMode, setGridEditMode] = useState(false);
+  // Editing the cards needs the panel
+  const panelCollapsed = panelHidden && !gridEditMode;
   const [cardPanelOpen, setCardPanelOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<SidePanelCard | null>(null);
   // Snapshot the entity list when the card panel opens — keeps a stable ref for EntityPicker memoization.
@@ -1751,7 +1758,7 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="dashboard-wrapper" style={{ '--panel-size': `${(sidePanelConfig?.cards?.length || gridEditMode) ? panelSize : 0}px` } as React.CSSProperties}>
+    <div className="dashboard-wrapper" style={{ '--panel-size': `${!panelCollapsed && (sidePanelConfig?.cards?.length || gridEditMode) ? panelSize : 0}px` } as React.CSSProperties}>
       <SidePanel
         config={sidePanelConfig}
         ha={haRef.current}
@@ -1759,6 +1766,8 @@ export default function Dashboard() {
         onSettingsOpen={() => setSettingsOpen(true)}
         panelSize={panelSize}
         onPanelResize={handlePanelResize}
+        collapsed={panelCollapsed}
+        onToggleCollapsed={togglePanel}
         editMode={gridEditMode}
         onEditDone={handleEditGridDone}
         onLayoutChange={handleGridLayoutChange}
@@ -1813,7 +1822,7 @@ export default function Dashboard() {
         />
 
         {!gridEditMode && !homeViewSetting && (
-          <button className="mobile-settings-btn" aria-label="Settings" onClick={() => setSettingsOpen(true)}>
+          <button className={`mobile-settings-btn${panelCollapsed ? ' panel-hidden' : ''}`} aria-label="Settings" onClick={() => setSettingsOpen(true)}>
             &#9881;&#xFE0E;
           </button>
         )}

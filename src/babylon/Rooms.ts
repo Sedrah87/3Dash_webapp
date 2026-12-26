@@ -13,8 +13,11 @@ export const FLOOR_NAME = /^(boden|floor)/i;
 
 /** Rooms closer than this (a wall in between) are neighbors. */
 const NEIGHBOR_GAP = 0.4;
-/** A lamp this close to a room, but not above its floor, still belongs to it. */
-const LAMP_REACH = 0.5;
+/**
+ * A lamp this close to a room, but not above its floor, still belongs to it: half the largest gap
+ * between two rooms. A lamp further away stands outside.
+ */
+const LAMP_REACH = NEIGHBOR_GAP / 2;
 /** A wall, door or window belongs to every room this close to its middle line (beyond half its thickness). */
 const WALL_REACH = 0.1;
 /** Walls, doors and windows border rooms; everything else stands in one. */
@@ -45,6 +48,8 @@ export interface RoomMap {
   neighbors: number[][];
   /** Rooms of each model mesh. Meshes outside every room are missing. */
   meshRooms: Map<AbstractMesh, number[]>;
+  /** Walls, doors and windows with a side that faces outside. */
+  facade: Set<AbstractMesh>;
 }
 
 function xzBox(mesh: AbstractMesh): Box {
@@ -77,6 +82,25 @@ function roomsAlong(rooms: Room[], box: Box): number[] {
   return rooms.flatMap((room, i) =>
     boxesOverlap(box, room.box, reach) && points.some(([x, z]) => roomDistance(room, x, z) <= reach) ? [i] : [],
   );
+}
+
+/** True if one side of a flat box, such as a wall, mostly has no room in front of it. */
+function facesOutside(rooms: Room[], box: Box): boolean {
+  const width = box.maxX - box.minX;
+  const depth = box.maxZ - box.minZ;
+  const off = Math.min(width, depth) / 2 + LAMP_REACH;
+  return [-off, off].some((side) => {
+    let open = 0;
+    for (let i = 0; i <= 8; i++) {
+      // Stay away from the ends: there, an inner wall touches the facade
+      const t = 0.1 + i / 10;
+      const [x, z] = width >= depth
+        ? [box.minX + t * width, (box.minZ + box.maxZ) / 2 + side]
+        : [(box.minX + box.maxX) / 2 + side, box.minZ + t * depth];
+      if (!rooms.some((room) => insideRoom(room, x, z))) open++;
+    }
+    return open > 4;
+  });
 }
 
 const boxesOverlap = (a: Box, b: Box, margin: number) =>
@@ -193,6 +217,7 @@ export function findRooms(meshes: AbstractMesh[]): RoomMap {
 
   // Furniture belongs to the room it stands in; walls, doors and windows to every room they border
   const meshRooms = new Map<AbstractMesh, number[]>();
+  const facade = new Set<AbstractMesh>();
   rooms.forEach((room, i) => room.floors.forEach((f) => meshRooms.set(f, [i])));
   for (const mesh of solid) {
     if (meshRooms.has(mesh)) continue;
@@ -204,9 +229,10 @@ export function findRooms(meshes: AbstractMesh[]): RoomMap {
       ? [...new Set([...standing, ...roomsAlong(rooms, box)])]
       : standing;
     if (found.length) meshRooms.set(mesh, found);
+    if (nameMatches(mesh, BORDER_NAME) && facesOutside(rooms, box)) facade.add(mesh);
   }
 
-  return { rooms, neighbors, meshRooms };
+  return { rooms, neighbors, meshRooms, facade };
 }
 
 /** The room a point belongs to, or -1 outside every room. */
@@ -231,7 +257,8 @@ function lightsOf(entry: LightMeshEntry): PointLight[] {
 /**
  * Keep every lamp to its room. A light with shadows also reaches the rooms next to it:
  * its shadows stop it at the walls and let it through open doors. A light without shadows
- * stays in its own room, because it would shine through every wall.
+ * stays in its own room, because it would shine through every wall. A lamp outside lights
+ * the whole facade, but nothing indoors.
  */
 export function confineLightsToRooms(map: RoomMap, meshMap: MeshMap): void {
   if (map.rooms.length === 0) return;
@@ -244,7 +271,10 @@ export function confineLightsToRooms(map: RoomMap, meshMap: MeshMap): void {
     for (const light of lightsOf(entry)) {
       const room = roomAt(map, light.position.x, light.position.z);
       if (room === -1) {
-        light.excludedMeshes = [];
+        light.excludedMeshes = [
+          ...[...map.meshRooms.keys()].filter((mesh) => !map.facade.has(mesh)),
+          ...candles.flatMap((candle) => (candle.room === -1 ? [] : candle.meshes)),
+        ];
         continue;
       }
       const reach = new Set([room, ...(light === shadowLight ? map.neighbors[room] : [])]);
@@ -253,7 +283,7 @@ export function confineLightsToRooms(map: RoomMap, meshMap: MeshMap): void {
         if (!rooms.some((r) => reach.has(r))) excluded.push(mesh);
       }
       for (const candle of candles) {
-        if (candle.room !== -1 && !reach.has(candle.room)) excluded.push(...candle.meshes);
+        if (!reach.has(candle.room)) excluded.push(...candle.meshes);
       }
       light.excludedMeshes = excluded;
     }

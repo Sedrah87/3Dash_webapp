@@ -60,6 +60,21 @@ const STRIP_RATIO = 3;
 /** Candles are thin: the area that reacts to a tap is at least this wide and high. */
 const MIN_CANDLE_HITBOX = 0.25;
 
+/** Lamps that are off look like tinted glass, so a large panel does not hide the room below it.
+ *  Nearly black: a brighter tone shines in a dark room, as if the lamp were dimmed. */
+const OFF_COLOR = new Color3(0.05, 0.05, 0.06);
+const OFF_ALPHA = 0.4;
+
+export function setBulbOff(mat: StandardMaterial): void {
+  mat.emissiveColor = OFF_COLOR.clone();
+  mat.alpha = OFF_ALPHA;
+}
+
+export function setBulbOn(mat: StandardMaterial, color: Color3): void {
+  mat.emissiveColor = color;
+  mat.alpha = 1;
+}
+
 /**
  * Create a light mesh (sphere or cube) with optional PointLight(s) and shadow generator.
  * Long thin cubes are detected as LED strips and get multiple sub-lights.
@@ -78,7 +93,7 @@ export function createLightMesh(
   mat.disableLighting = true;
 
   if (withPointLight) {
-    mat.emissiveColor = new Color3(0, 0, 0);
+    setBulbOff(mat);
   } else {
     mat.emissiveColor = new Color3(0.9, 0.75, 0.2);
     mat.alpha = 0.85;

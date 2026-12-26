@@ -32,3 +32,4 @@
 - Compact view: the lamp and device buttons stay on their places when the size of the card changes, for example when a phone is turned. Before, they kept the places of the old size.
 - Full view: device buttons stand on their places in the model while the side panel is open. Before, they were spread over the visible part only, while the model is drawn behind the panel as well, so they floated beside their places. The editor has no such panel and was right.
 - Side panel: a tab on its edge hides and shows it. The model then uses the whole area and a settings button stays. Each device remembers its own state.
+- Lamps that are off are 60 % transparent like tinted glass. Before, they were solid black, so a light panel hid part of its room.

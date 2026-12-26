@@ -14,6 +14,8 @@ import {
   removeLightMesh,
   freezePointLightShadows,
   pointShadowBudget,
+  setBulbOff,
+  setBulbOn,
   type MeshMap,
   type StripConfig,
 } from '../../babylon/LightMeshFactory';
@@ -604,7 +606,7 @@ export default function Dashboard() {
           pl.intensity = 0;
           pl.setEnabled(false);
         }
-        mat.emissiveColor = new Color3(0, 0, 0);
+        setBulbOff(mat);
         entry.candle?.setLit(null);
         setLampShadeGlow(modelMeshesRef.current, entityId, null);
         updateLightsOnCount();
@@ -659,7 +661,7 @@ export default function Dashboard() {
       }
 
       // A dimmed bulb is still brighter than the surfaces it lights, so it never gets dark
-      mat.emissiveColor = col.scale(0.6 + 0.4 * haBrightness);
+      setBulbOn(mat, col.scale(0.6 + 0.4 * haBrightness));
       entry.candle?.setLit({
         color: mat.emissiveColor, intensity: perLightIntensity, light: entry.light, flicker: candleFlickers(state),
       });

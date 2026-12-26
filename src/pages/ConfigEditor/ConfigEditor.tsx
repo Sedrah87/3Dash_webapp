@@ -2054,7 +2054,6 @@ export default function ConfigEditor() {
               ctx={sceneCtxRef.current}
               devices={shownDevices}
               states={NO_STATES}
-              follow
               onEdit={(d) => { if (!devicePanelOpen) { setEditorMode('devices'); openDevicePanel(devices.indexOf(d)); } }}
             />
           </div>

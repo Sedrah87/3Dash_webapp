@@ -1793,7 +1793,6 @@ export default function Dashboard() {
             ctx={sceneCtxRef.current}
             devices={buttonDevices}
             states={markerStates}
-            follow
             onRunDevice={(device) => runDevice(haRef.current, device, markerStates[device.entityId])}
             onDetails={(entityId, label) => (IN_CARD ? openMoreInfo(entityId) : setDetails({ entityId, label }))}
           />

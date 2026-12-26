@@ -17,8 +17,6 @@ interface Props {
   lights?: LightConfig[];
   devices: DeviceConfig[];
   states: Record<string, HAState>;
-  /** The camera can move: place the markers on every frame. */
-  follow?: boolean;
   /** Editor: every marker can be clicked, states do not matter. */
   onEdit?: (device: DeviceConfig) => void;
   onToggleLight?: (entityId: string) => Promise<unknown>;
@@ -31,7 +29,7 @@ interface Marker { key: string; entityId: string; label: string; point: Vector3;
 const toVector = (p: { x: number; y: number; z: number }) => new Vector3(p.x, p.y, p.z);
 
 /** Buttons for lamps and devices at their projected position in the model. */
-export default function SceneMarkers({ ctx, lights, devices, states, follow, onEdit, onToggleLight, onRunDevice, onDetails }: Props) {
+export default function SceneMarkers({ ctx, lights, devices, states, onEdit, onToggleLight, onRunDevice, onDetails }: Props) {
   const [pending, setPending] = useState<Record<string, string | undefined>>({});
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
   const held = useRef(false);
@@ -65,14 +63,10 @@ export default function SceneMarkers({ ctx, lights, devices, states, follow, onE
       });
     };
     place();
-    if (follow) {
-      const frame = scene.onAfterRenderObservable.add(place);
-      return () => { scene.onAfterRenderObservable.remove(frame); };
-    }
-    // The camera is refitted in a resize observer registered earlier
-    const resize = engine.onResizeObservable.add(() => scene.onAfterRenderObservable.addOnce(place));
-    return () => { engine.onResizeObservable.remove(resize); };
-  }, [ctx, markers, follow]);
+    // After every frame: the camera moves, and a new size refits it at a moment of its own
+    const frame = scene.onAfterRenderObservable.add(place);
+    return () => { scene.onAfterRenderObservable.remove(frame); };
+  }, [ctx, markers]);
 
   const release = () => {
     if (hold.current) clearTimeout(hold.current);

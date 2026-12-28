@@ -44,6 +44,12 @@ export interface RenderSettings {
 export interface EnvironmentSettings {
   sunLiveMode: boolean;
   weatherEnabled: boolean;
+  /** Garden, roof and car of the model. */
+  outdoorVisible: boolean;
+  roofVisible: boolean;
+  season: 'auto' | 'summer' | 'autumn' | 'winter';
+  /** Lying snow; `auto` follows the weather. */
+  snow: 'auto' | 'on' | 'off';
 }
 
 export interface HomeViewPose {
@@ -119,6 +125,10 @@ const DEFAULT_SETTINGS: AppSettings = {
   environment: {
     sunLiveMode: true,
     weatherEnabled: true,
+    outdoorVisible: true,
+    roofVisible: false,
+    season: 'auto',
+    snow: 'auto',
   },
   controls: {
     cameraControls: {

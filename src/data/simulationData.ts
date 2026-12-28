@@ -336,6 +336,10 @@ export const SIMULATION_SETTINGS: AppSettings = {
   environment: {
     sunLiveMode: true,
     weatherEnabled: true,
+    outdoorVisible: true,
+    roofVisible: false,
+    season: 'auto',
+    snow: 'auto',
   },
   controls: {
     cameraControls: {

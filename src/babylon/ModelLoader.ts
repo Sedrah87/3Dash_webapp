@@ -12,15 +12,18 @@ import {
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { isLampShade, refreshLampShades } from './LampShades';
+import { isOutdoor } from './Outdoor';
 
 
 export interface ModelLoadResult {
   meshes: AbstractMesh[];
   shadowCasters: AbstractMesh[];
+  /** Center, diagonal and size (max − min, in world units) of the house, without garden and roof. */
   center: Vector3;
   diagonal: number;
-  /** Model bounding-box size (max − min) in world units. */
   size: Vector3;
+  /** The same for everything, if the model has a garden or a car. */
+  outdoor: { meshes: AbstractMesh[]; center: Vector3; diagonal: number } | null;
 }
 
 export interface LoadModelOptions {
@@ -137,8 +140,25 @@ export async function loadModel(
 
   const shadowCasters: AbstractMesh[] = solidMeshes.filter((m) => !isLampShade(m));
 
+  const outdoorMeshes = solidMeshes.filter(isOutdoor);
+  let outdoor: ModelLoadResult['outdoor'] = null;
+  if (outdoorMeshes.length > 0 && outdoorMeshes.length < solidMeshes.length) {
+    outdoor = { meshes: outdoorMeshes, center, diagonal };
+    const isOut = new Set(outdoorMeshes);
+    min = new Vector3(Infinity, Infinity, Infinity);
+    max = new Vector3(-Infinity, -Infinity, -Infinity);
+    for (const m of solidMeshes) {
+      if (isOut.has(m)) continue;
+      const b = m.getBoundingInfo().boundingBox;
+      min = Vector3.Minimize(min, b.minimumWorld);
+      max = Vector3.Maximize(max, b.maximumWorld);
+    }
+    center = Vector3.Lerp(min, max, 0.5);
+    diagonal = Vector3.Distance(min, max);
+  }
+
   const size = max.subtract(min);
-  return { meshes: result.meshes, shadowCasters, center, diagonal, size };
+  return { meshes: result.meshes, shadowCasters, center, diagonal, size, outdoor };
 }
 
 const CARTOON_MAT_NAME = 'cartoon_white';
@@ -199,7 +219,8 @@ function applyRenderStyle(scene: Scene, meshes: AbstractMesh[], opts: RenderStyl
     }
     mesh.applyFog = false; // fog is only for the ground grid fade
 
-    if (opts.showTextures) {
+    // Leaves and lawn are nothing but texture, so the sketch style leaves the garden alone
+    if (opts.showTextures || isOutdoor(mesh)) {
       const orig = mesh.metadata.originalMaterial;
       if (orig) mesh.material = orig;
       mesh.disableEdgesRendering();
@@ -225,6 +246,7 @@ export function setTexturesEnabled(
 ): void {
   const whiteMat = getOrCreateCartoonMaterial(scene);
   for (const mesh of meshes) {
+    if (isOutdoor(mesh)) continue;
     if (enabled) {
       const orig = mesh.metadata?.originalMaterial;
       if (orig) mesh.material = orig;

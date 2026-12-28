@@ -22,6 +22,7 @@ import {
 import { createScene, type SceneContext } from '../../babylon/SceneManager';
 import { loadModel } from '../../babylon/ModelLoader';
 import { listLeaves, resetLeaf, setLeafOpen } from '../../babylon/Leaves';
+import { applyOutdoor, isOutdoor, listParts, MODEL_VIEW } from '../../babylon/Outdoor';
 import { createEdgeOutline } from '../../babylon/EdgeOutline';
 import { removeLightMesh, rebuildAllMeshes, type MeshMap } from '../../babylon/LightMeshFactory';
 import { createCandleBody, isCandleShape } from '../../babylon/Candle';
@@ -517,7 +518,8 @@ export default function ConfigEditor() {
         if (disposed) return;
 
         const modelMeshes = result.meshes.filter((m) => m.getTotalVertices?.() > 0);
-        createEdgeOutline(ctx.scene, ctx.camera, { meshes: modelMeshes });
+        createEdgeOutline(ctx.scene, ctx.camera, { meshes: modelMeshes.filter((m) => !isOutdoor(m)) });
+        applyOutdoor(ctx.scene, MODEL_VIEW);
 
         const target = result.center.clone();
         target.y = 0;
@@ -1407,6 +1409,11 @@ export default function ConfigEditor() {
     [devicePanelOpen, modelReady, position],
   );
 
+  const parts = useMemo(
+    () => (devicePanelOpen && modelReady && sceneCtxRef.current ? listParts(sceneCtxRef.current.scene, position) : []),
+    [devicePanelOpen, modelReady, position],
+  );
+
   const handleCloseDevicePanel = useCallback(() => {
     setDevicePanelOpen(false);
     previewOpening(undefined, false);
@@ -2107,6 +2114,7 @@ export default function ConfigEditor() {
           haEntities={haEntities}
           areas={areas}
           leaves={leaves}
+          parts={parts}
           onOpeningPreview={previewOpening}
         />
 

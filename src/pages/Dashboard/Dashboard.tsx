@@ -6,6 +6,7 @@ import { createScene, setupSunShadows, type SceneContext } from '../../babylon/S
 import { bindLampShades, lampShadesOf, setLampShadeGlow } from '../../babylon/LampShades';
 import { loadModel, createShadowWalls, setTexturesEnabled, setSketchAppearance } from '../../babylon/ModelLoader';
 import { openState, setLeafOpen } from '../../babylon/Leaves';
+import { applyOutdoor, isOutdoor, partShown, seasonOf, setPartShown } from '../../babylon/Outdoor';
 import { createCeilings } from '../../babylon/Ceilings';
 import { findRooms, confineLightsToRooms, type RoomMap } from '../../babylon/Rooms';
 import { createEdgeOutline, type EdgeOutlineControls } from '../../babylon/EdgeOutline';
@@ -33,7 +34,7 @@ import { CANDLE_WARMTH, candleFlickers } from '../../babylon/Candle';
 import { COMPACT, IN_CARD, openMoreInfo } from '../../services/compactMode';
 import { getEntityCache, setEntityCache } from '../../services/entityCache';
 import type { HAEntityOption } from '../../components/EntityPicker';
-import { getSetting, updateSettings, type HomeViewPose } from '../../services/settingsStore';
+import { getSetting, updateSettings, type EnvironmentSettings, type HomeViewPose } from '../../services/settingsStore';
 import { HAConnection, type HAConnectionStatus, type HALike, setActiveHAConnection } from '../../services/haWebSocket';
 import { DemoHAConnection } from '../../services/demoHAConnection';
 import { useDemoMode } from '../../contexts/DemoModeContext';
@@ -41,14 +42,15 @@ import { useSimulationMode } from '../../contexts/SimulationModeContext';
 import { useCameraControls } from '../../contexts/CameraControlsContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { miredToKelvin, kelvinToRGB } from '../../utils/color';
-import { updateSunPosition, minutesToLabel, keepPlanReadable } from '../../babylon/SunController';
+import { updateSunPosition, setSunShadowCenter, minutesToLabel, keepPlanReadable } from '../../babylon/SunController';
 import { createWeatherEffects, type WeatherEffectsContext } from '../../babylon/WeatherEffects';
-import { fetchWeather, type WeatherData } from '../../services/weatherApi';
+import { fetchWeather, snowLies, type WeatherData } from '../../services/weatherApi';
 import { createCompass, type Compass } from '../../babylon/Compass';
 import { showGroundGrid, hideGroundGrid, syncGridColors, disposeGroundGrid, createModelShadow } from '../../babylon/GroundGrid';
 import { createTubeMeshes, updateTubeValue, disposeAllTubes, setTubeTheme, type TubeMap } from '../../babylon/TubeMeshFactory';
 import SceneMarkers from '../../components/SceneMarkers';
 import DeviceModal from '../../components/DeviceModal';
+import MediaModal from '../../components/MediaModal';
 import { runDevice } from '../../utils/devices';
 import HUD from '../../components/HUD';
 import LightModal from '../../components/LightModal';
@@ -68,6 +70,9 @@ const LONG_PRESS_MS = 500;
 
 const NO_LIGHTS: LightConfig[] = [];
 const NO_DEVICES: DeviceConfig[] = [];
+
+/** With a garden, the sun shadows cover twice the length. */
+const sunShadowSize = (res: number, outdoor: boolean) => (outdoor ? Math.min(res * 2, 4096) : res);
 
 if (COMPACT) keepPlanReadable();
 
@@ -191,6 +196,15 @@ export default function Dashboard() {
   const [weatherEnabled, setWeatherEnabled] = useState(() => getSetting('environment').weatherEnabled);
   const weatherEnabledRef = useRef(weatherEnabled);
   weatherEnabledRef.current = weatherEnabled;
+  const [hasOutdoor, setHasOutdoor] = useState(false);
+  const [outdoor, setOutdoor] = useState(() => {
+    const { outdoorVisible, roofVisible, season, snow } = getSetting('environment');
+    return { outdoorVisible, roofVisible, season, snow };
+  });
+  const handleOutdoorChange = useCallback((change: Partial<EnvironmentSettings>) => {
+    updateSettings('environment', change);
+    setOutdoor((o) => ({ ...o, ...change }));
+  }, []);
   const [perspective, setPerspective] = useState(() => getSetting('render').perspective);
   const [sunShadowRes, setSunShadowRes] = useState(() => getSetting('render').sunShadowRes);
   const [pointShadowRes, setPointShadowRes] = useState(() => getSetting('render').pointShadowRes);
@@ -278,6 +292,7 @@ export default function Dashboard() {
     updateSettings('render', { perspective: enabled });
   }, []);
 
+  const hasOutdoorRef = useRef(false);
   const handleSunShadowResChange = useCallback((res: number) => {
     setSunShadowRes(res);
     updateSettings('render', { sunShadowRes: res });
@@ -287,7 +302,7 @@ export default function Dashboard() {
     const oldSg = ctx.sunLight.getShadowGenerator();
     if (oldSg) oldSg.dispose();
     if (res === 0) return;
-    const sg = new ShadowGenerator(res, ctx.sunLight);
+    const sg = new ShadowGenerator(sunShadowSize(res, hasOutdoorRef.current), ctx.sunLight);
     sg.usePercentageCloserFiltering = true;
     sg.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
     sg.bias = 0.001;
@@ -299,8 +314,7 @@ export default function Dashboard() {
     setPointShadowRes(res);
     updateSettings('render', { pointShadowRes: res });
     const map = meshMapRef.current;
-    const casters = shadowCastersRef.current;
-    if (!casters) return;
+    const casters = shadowCastersRef.current.filter((m) => !isOutdoor(m));
     for (const key of Object.keys(map)) {
       const entry = map[key];
       if (!entry.shadowGen) continue;
@@ -339,8 +353,35 @@ export default function Dashboard() {
     }
   }, [markerStates, sceneReady]);
 
+  // The garden follows season and snow
+  const snowOutside = weatherEnabled && !!currentWeather && snowLies(currentWeather);
+  useEffect(() => {
+    const ctx = sceneCtxRef.current;
+    if (!sceneReady || !hasOutdoor || !ctx) return;
+    applyOutdoor(ctx.scene, {
+      season: outdoor.season === 'auto' ? seasonOf(new Date()) : outdoor.season,
+      snow: outdoor.snow === 'auto' ? snowOutside : outdoor.snow === 'on',
+      roof: outdoor.roofVisible,
+      visible: outdoor.outdoorVisible && !COMPACT,
+    });
+    ctx.wake();
+    // currentWeather: polled every ten minutes, so the season changes overnight as well
+  }, [outdoor, snowOutside, currentWeather, hasOutdoor, sceneReady]);
+
+  // Parts that show only in some states, such as the car while it is home
+  useEffect(() => {
+    const ctx = sceneCtxRef.current;
+    if (!sceneReady || !ctx) return;
+    for (const d of configRef.current?.devices ?? []) {
+      const shown = d.part ? partShown(d.part, markerStates[d.entityId]?.state) : null;
+      if (!d.part || shown === null || !setPartShown(ctx.scene, d.part.name, shown)) continue;
+      ctx.wake();
+      freezePointLightShadows(meshMapRef.current);
+    }
+  }, [markerStates, sceneReady]);
+
   const allDevices = configRef.current?.devices ?? NO_DEVICES;
-  const buttonDevices = useMemo(() => allDevices.filter((d) => !d.opening?.hideButton), [allDevices]);
+  const buttonDevices = useMemo(() => allDevices.filter((d) => !d.opening?.hideButton && !d.part?.hideButton && !(COMPACT && d.part && /^(auto|au\u00dfen|car|outdoor)\b/i.test(d.part.name))), [allDevices]);
 
   // Apply perspective mode to the camera
   useEffect(() => {
@@ -855,7 +896,12 @@ export default function Dashboard() {
           ctx.camera.radius = computeIdealRadius();
         }
 
-        if (!COMPACT) createModelShadow(ctx.scene, result.center, result.size);
+        // Seen from the garden, the camera is further away than the house is long
+        if (result.outdoor) ctx.camera.maxZ = Math.max(ctx.camera.maxZ, ctx.camera.upperRadiusLimit + result.outdoor.diagonal);
+        hasOutdoorRef.current = !!result.outdoor && !COMPACT;
+        setHasOutdoor(!!result.outdoor);
+
+        if (!COMPACT && !result.outdoor) createModelShadow(ctx.scene, result.center, result.size);
         ctx.wake(10_000);
 
         setDefaultTarget({ x: result.center.x, y: 0, z: result.center.z });
@@ -863,6 +909,9 @@ export default function Dashboard() {
         modelMeshesRef.current = result.meshes.filter(
           (m) => m.getTotalVertices?.() > 0,
         );
+        const indoorMeshes = modelMeshesRef.current.filter((m) => !isOutdoor(m));
+        // Branches and leaves must not catch the taps on a lamp behind them
+        for (const mesh of result.outdoor?.meshes ?? []) mesh.isPickable = false;
 
         // Apply persisted edge width to model meshes (ModelLoader defaults to 3)
         {
@@ -872,7 +921,7 @@ export default function Dashboard() {
 
         // Screen-space edge detection for inner corners (only on model meshes, not lights)
         edgeOutlineRef.current = createEdgeOutline(ctx.scene, ctx.camera, {
-          meshes: modelMeshesRef.current,
+          meshes: indoorMeshes,
         });
 
         // Disable post-process if edge mode is classic or textures are shown
@@ -886,13 +935,17 @@ export default function Dashboard() {
         // Create invisible shadow wall meshes from config
         const wallMeshes = createShadowWalls(ctx.scene, configRef.current?.shadowWalls || []);
         // Invisible ceilings over every room floor: no sun from above, less light over the walls
-        const ceilings = createCeilings(ctx.scene, modelMeshesRef.current, configRef.current?.lights || []);
+        const ceilings = createCeilings(ctx.scene, indoorMeshes, configRef.current?.lights || []);
         const allCasters = [...result.shadowCasters, ...wallMeshes, ...ceilings];
 
         shadowCastersRef.current = allCasters;
 
         // Setup sun shadows with model geometry + shadow walls
-        const sunShadowGen = setupSunShadows(ctx, allCasters, result.diagonal, getSetting('render').sunShadowRes);
+        const wide = hasOutdoorRef.current ? result.outdoor : null;
+        if (wide) setSunShadowCenter(wide.center);
+        const sunShadowGen = setupSunShadows(
+          ctx, allCasters, wide ? wide.diagonal * 0.75 : result.diagonal, sunShadowSize(getSetting('render').sunShadowRes, !!wide),
+        );
 
         // Create light meshes with shadow-casting PointLights
         // Cap point-light shadow generators to avoid VRAM exhaustion
@@ -904,7 +957,7 @@ export default function Dashboard() {
           const entry = createLightMesh(ctx.scene, cfg, cfg.entityId, {
             withPointLight: true,
             animateCandles,
-            shadowCasters: canShadow ? [...result.shadowCasters, ...ceilings] : undefined,
+            shadowCasters: canShadow ? [...result.shadowCasters.filter((m) => !isOutdoor(m)), ...ceilings] : undefined,
             shadowResolution: getSetting('render').pointShadowRes,
           });
           if (entry.shadowGen) shadowCount++;
@@ -1808,20 +1861,30 @@ export default function Dashboard() {
             onDetails={(entityId, label) => (IN_CARD ? openMoreInfo(entityId) : setDetails({ entityId, label }))}
           />
         )}
-        <DeviceModal
-          entityId={details?.entityId ?? null}
-          label={details?.label ?? ''}
-          state={details ? markerStates[details.entityId] : undefined}
-          onClose={() => setDetails(null)}
-          onCall={(service) => {
-            if (!details) return;
-            const { entityId, label } = details;
-            const call = service === 'tap'
-              ? runDevice(haRef.current, { id: '', entityId, label, position: { x: 0, y: 0, z: 0 }, tap: 'toggle' }, markerStates[entityId])
-              : haRef.current?.callService('vacuum', service, entityId);
-            call?.catch((e) => console.warn('[Devices]', e));
-          }}
-        />
+        {details?.entityId.startsWith('media_player.') ? (
+          <MediaModal
+            entityId={details.entityId}
+            label={details.label}
+            state={markerStates[details.entityId]}
+            ha={haRef.current}
+            onClose={() => setDetails(null)}
+          />
+        ) : (
+          <DeviceModal
+            entityId={details?.entityId ?? null}
+            label={details?.label ?? ''}
+            state={details ? markerStates[details.entityId] : undefined}
+            onClose={() => setDetails(null)}
+            onCall={(service) => {
+              if (!details) return;
+              const { entityId, label } = details;
+              const call = service === 'tap'
+                ? runDevice(haRef.current, { id: '', entityId, label, position: { x: 0, y: 0, z: 0 }, tap: 'toggle' }, markerStates[entityId])
+                : haRef.current?.callService('vacuum', service, entityId);
+              call?.catch((e) => console.warn('[Devices]', e));
+            }}
+          />
+        )}
 
         {!gridEditMode && !homeViewSetting && (
           <button className={`mobile-settings-btn${panelCollapsed ? ' panel-hidden' : ''}`} aria-label="Settings" onClick={() => setSettingsOpen(true)}>
@@ -1920,6 +1983,8 @@ export default function Dashboard() {
           onGroundGridChange={handleGroundGridChange}
           weatherEnabled={weatherEnabled}
           onWeatherEnabledChange={handleWeatherEnabledChange}
+          outdoor={hasOutdoor ? outdoor : null}
+          onOutdoorChange={handleOutdoorChange}
           perspective={perspective}
           onPerspectiveChange={handlePerspectiveChange}
           sunShadowRes={sunShadowRes}

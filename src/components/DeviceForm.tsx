@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import type { DeviceConfig, DeviceTap, LightPosition, OpeningConfig } from '../types';
+import type { DeviceConfig, DeviceTap, LightPosition, OpeningConfig, PartConfig } from '../types';
 import { generateUUID } from '../utils/uuid';
 import { deviceIcon, showsValue, tapChoices } from '../utils/devices';
 import { FormPanel, AccordionSection } from './FormPanel';
@@ -30,11 +30,13 @@ interface Props {
   /** Door leaves and window sashes in the model, the closest to the position first. */
   leaves: { name: string; distance: number }[];
   /** Show the chosen leaf open or closed in the model. */
+  /** Parts of the model, the closest to the position first. */
+  parts: { name: string; distance: number }[];
   onOpeningPreview: (opening: OpeningConfig | undefined, open: boolean) => void;
 }
 
 export default function DeviceForm({
-  open, editDevice, position, onPositionChange, onSave, onClose, onEnterPlacingMode, onExitPlacingMode, placingMode, haEntities, areas, leaves, onOpeningPreview,
+  open, editDevice, position, onPositionChange, onSave, onClose, onEnterPlacingMode, onExitPlacingMode, placingMode, haEntities, areas, leaves, parts, onOpeningPreview,
 }: Props) {
   const [entityId, setEntityId] = useState('');
   const [label, setLabel] = useState('');
@@ -44,6 +46,7 @@ export default function DeviceForm({
   const [tap, setTap] = useState<DeviceTap | undefined>();
   const [area, setArea] = useState('');
   const [opening, setOpening] = useState<OpeningConfig | undefined>();
+  const [part, setPart] = useState<PartConfig | undefined>();
   const [previewOpen, setPreviewOpen] = useState(true);
 
   useEffect(() => {
@@ -56,6 +59,7 @@ export default function DeviceForm({
     setTap(editDevice?.tap);
     setArea(editDevice?.area ?? '');
     setOpening(editDevice?.opening);
+    setPart(editDevice?.part);
     setPreviewOpen(true);
   }, [open, editDevice]);
 
@@ -68,7 +72,7 @@ export default function DeviceForm({
   const id = entityId.trim();
   const choices = tapChoices(id);
   const currentTap = tap && choices.includes(tap) ? tap : choices[0];
-  const automatic = deviceIcon({ entityId: id, showValue, opening });
+  const automatic = deviceIcon({ entityId: id, showValue, opening, part });
 
   const handleSave = () => {
     if (!/^[a-z0-9_]+\.[a-z0-9_]+$/.test(id)) { alert('Choose an entity first.'); return; }
@@ -84,6 +88,7 @@ export default function DeviceForm({
       ...(currentTap !== choices[0] ? { tap: currentTap } : {}),
       ...(currentTap === 'room' ? { area: area.trim() } : {}),
       ...(opening ? { opening } : {}),
+      ...(part ? { part } : {}),
     });
   };
 
@@ -194,6 +199,40 @@ export default function DeviceForm({
           </>
         ) : (
           <div className="device-hint">For contact sensors: place the device on the door or window, then choose the closest part. Parts are found by their name: Door Slab, Sash, T&uuml;rblatt or Fensterfl&uuml;gel.</div>
+        )}
+      </AccordionSection>
+
+      <AccordionSection title="Shows and hides" defaultOpen={false}>
+        <div className="field-group">
+          <select
+            className="field-input"
+            aria-label="Part of the model"
+            value={part?.name ?? ''}
+            onChange={(e) => {
+              const name = e.target.value;
+              setPart((p) => (name ? { ...p, name } : undefined));
+            }}
+          >
+            <option value="">Nothing</option>
+            {part && !parts.some((p) => p.name === part.name) && <option value={part.name}>{part.name}</option>}
+            {parts.map((p) => <option key={p.name} value={p.name}>{p.name} ({p.distance.toFixed(1)} m)</option>)}
+          </select>
+        </div>
+        {part ? (
+          <>
+            <div className="field-group">
+              <label className="field-label">Shown while the state is</label>
+              <input type="text" className="field-input" value={part.states ?? ''} onChange={(e) => setPart({ ...part, states: e.target.value || undefined })} placeholder="home, on" />
+            </div>
+            {([['inverted', 'Hidden in these states instead'], ['hideButton', 'No button, only the part']] as const).map(([key, text]) => (
+              <label key={key} className="device-check">
+                <input type="checkbox" checked={!!part[key]} onChange={(e) => setPart({ ...part, [key]: e.target.checked || undefined })} />
+                {text}
+              </label>
+            ))}
+          </>
+        ) : (
+          <div className="device-hint">For example the car in front of the house, shown while its tracker is home. Place the device on the part, then choose it.</div>
         )}
       </AccordionSection>
 

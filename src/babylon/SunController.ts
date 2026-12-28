@@ -24,6 +24,13 @@ function toSolarTime(clockMinutes: number, longitude: number, dayOfYear: number)
   return clockMinutes + longitudeCorrection + eot;
 }
 
+/** Middle of what the sun shadows cover. */
+let shadowCenter = Vector3.Zero();
+
+export function setSunShadowCenter(center: Vector3): void {
+  shadowCenter = new Vector3(center.x, 0, center.z);
+}
+
 let compactAmbient = false;
 
 /** Keep the plan readable at night (compact view). */
@@ -77,7 +84,7 @@ export function updateSunPosition(
     sun.direction = dir;
     // Place the light far behind the direction so the shadow camera
     // is positioned correctly to cover the whole scene.
-    sun.position = dir.scale(-50);
+    sun.position = shadowCenter.add(dir.scale(-50));
     const t = Math.min(altitude / (Math.PI / 6), 1);
     sun.diffuse = new Color3(1.0, 0.7 + 0.25 * t, 0.5 + 0.35 * t);
     sun.intensity = (0.3 + 0.8 * t) * ccf;

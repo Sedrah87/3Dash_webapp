@@ -11,7 +11,7 @@ import { buildWsUrl, type HAConnectionStatus } from '../services/haWebSocket';
 import type { HASettings } from '../types';
 import { getConfig, resetConfig, updateConfig, exportBackup, importBackup, replaceModel } from '../services/configApi';
 import { SERVER_MODE } from '../services/serverApi';
-import { clearSettings, getSetting, getSettings, updateSettings } from '../services/settingsStore';
+import { clearSettings, getSetting, getSettings, updateSettings, type EnvironmentSettings } from '../services/settingsStore';
 import { useDemoMode } from '../contexts/DemoModeContext';
 import { useSimulationMode } from '../contexts/SimulationModeContext';
 import { useCameraControls, type CameraControlsFlags } from '../contexts/CameraControlsContext';
@@ -56,6 +56,10 @@ interface Props {
   /* Weather effects */
   weatherEnabled: boolean;
   onWeatherEnabledChange: (enabled: boolean) => void;
+
+  /* Garden, roof and car; null if the model has none */
+  outdoor: Pick<EnvironmentSettings, 'outdoorVisible' | 'roofVisible' | 'season' | 'snow'> | null;
+  onOutdoorChange: (change: Partial<EnvironmentSettings>) => void;
 
   /* Perspective */
   perspective: boolean;
@@ -127,6 +131,8 @@ export default function SettingsModal({
   onGroundGridChange,
   weatherEnabled,
   onWeatherEnabledChange,
+  outdoor,
+  onOutdoorChange,
   perspective,
   onPerspectiveChange,
   sunShadowRes,
@@ -913,6 +919,28 @@ export default function SettingsModal({
                     </button>
                   </div>
                 </div>
+
+                {outdoor && ([
+                  { key: 'outdoorVisible', label: 'Garden', options: [[true, 'Show'], [false, 'Hide']] },
+                  { key: 'roofVisible', label: 'Roof', options: [[true, 'Show'], [false, 'Hide']] },
+                  { key: 'season', label: 'Season', options: [['auto', 'Auto'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']] },
+                  { key: 'snow', label: 'Lying Snow', options: [['auto', 'Weather'], ['on', 'On'], ['off', 'Off']] },
+                ] as const).map(({ key, label, options }) => (
+                  <div key={key} className="settings-section">
+                    <div className="settings-section-label">{label}</div>
+                    <div className="settings-mode-toggle">
+                      {options.map(([value, text]) => (
+                        <button
+                          key={text}
+                          className={`settings-mode-btn${outdoor[key] === value ? ' active' : ''}`}
+                          onClick={() => onOutdoorChange({ [key]: value })}
+                        >
+                          {text}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
 

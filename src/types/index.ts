@@ -97,6 +97,19 @@ export interface DeviceConfig {
   area?: string;
   /** Door leaf or window sash that opens and closes with this entity. */
   opening?: OpeningConfig;
+  /** Part of the model that shows only in some states, e.g. the car while it is home. */
+  part?: PartConfig;
+}
+
+export interface PartConfig {
+  /** Name of the part in the model, e.g. `Car`. */
+  name: string;
+  /** States in which the part shows, separated by commas. Default `home, on`. */
+  states?: string;
+  /** Show the part in all other states instead. */
+  inverted?: boolean;
+  /** No button in the model, only the part. */
+  hideButton?: boolean;
 }
 
 export interface OpeningConfig {

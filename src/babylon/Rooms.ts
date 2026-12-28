@@ -1,5 +1,6 @@
 import { Vector3, VertexBuffer, type AbstractMesh, type PointLight } from '@babylonjs/core';
 import type { LightMeshEntry, MeshMap } from './LightMeshFactory';
+import { isOutdoor } from './Outdoor';
 
 /**
  * Rooms come from the model's floors: meshes whose name (or a parent's name) starts with
@@ -50,6 +51,8 @@ export interface RoomMap {
   meshRooms: Map<AbstractMesh, number[]>;
   /** Walls, doors and windows with a side that faces outside. */
   facade: Set<AbstractMesh>;
+  /** Garden, roof and car: lit by lamps outside only. */
+  outdoor: AbstractMesh[];
 }
 
 function xzBox(mesh: AbstractMesh): Box {
@@ -177,7 +180,9 @@ function floorTriangles(mesh: AbstractMesh): number[] {
 
 /** Find the rooms of the model. Returns no rooms if the model has no named floors. */
 export function findRooms(meshes: AbstractMesh[]): RoomMap {
-  const solid = meshes.filter((m) => m.getTotalVertices?.() > 0);
+  const all = meshes.filter((m) => m.getTotalVertices?.() > 0);
+  const outdoor = all.filter(isOutdoor);
+  const solid = all.filter((m) => !outdoor.includes(m));
 
   // Group floors by room name; "Boden Kammer Podest" joins "Boden Kammer"
   const byName = new Map<string, AbstractMesh[]>();
@@ -232,7 +237,7 @@ export function findRooms(meshes: AbstractMesh[]): RoomMap {
     if (nameMatches(mesh, BORDER_NAME) && facesOutside(rooms, box)) facade.add(mesh);
   }
 
-  return { rooms, neighbors, meshRooms, facade };
+  return { rooms, neighbors, meshRooms, facade, outdoor };
 }
 
 /** The room a point belongs to, or -1 outside every room. */
@@ -278,7 +283,7 @@ export function confineLightsToRooms(map: RoomMap, meshMap: MeshMap): void {
         continue;
       }
       const reach = new Set([room, ...(light === shadowLight ? map.neighbors[room] : [])]);
-      const excluded: AbstractMesh[] = [];
+      const excluded: AbstractMesh[] = [...map.outdoor];
       for (const [mesh, rooms] of map.meshRooms) {
         if (!rooms.some((r) => reach.has(r))) excluded.push(mesh);
       }

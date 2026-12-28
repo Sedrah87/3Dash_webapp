@@ -234,7 +234,8 @@ const server = createServer(async (req, res) => {
 
 // The Supervisor token has more rights than the person in front of the screen,
 // so only what the dashboard needs gets through.
-const TYPES = new Set(['ping', 'get_states', 'subscribe_events', 'call_service', 'history/history_during_period', 'config/area_registry/list']);
+const TYPES = new Set(['ping', 'get_states', 'subscribe_events', 'call_service', 'history/history_during_period', 'config/area_registry/list',
+  'media_player/browse_media', 'media_player/search_media']);
 const BLOCKED_DOMAINS = new Set(['hassio', 'backup', 'shell_command', 'python_script', 'recorder', 'system_log', 'logger', 'frontend']);
 const CORE_SERVICES = new Set(['turn_on', 'turn_off', 'toggle', 'update_entity']);
 
